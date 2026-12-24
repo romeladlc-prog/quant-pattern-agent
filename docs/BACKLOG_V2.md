@@ -1,6 +1,6 @@
 # Quant V2.0 — Backlog ejecutable y dependencias
 
-Registro: 24/12/2026 (Lima). Padre: [#6](https://github.com/romeladlc-prog/quant-pattern-agent/issues/6). Plan y auditoría: [PR #7](https://github.com/romeladlc-prog/quant-pattern-agent/pull/7), [plan maestro](PLAN_MAESTRO_V2.md), [auditoría](AUDITORIA_CIENTIFICA_V2.md). El OWNER autorizó continuar con la descomposición y evaluación de privacidad. **Planificación, no GO de implementación ni cierre de hallazgos.** Los equipos son roles propuestos, no agentes ya desplegados o asignados. Las dependencias siguientes son de aceptación, salvo cuando se indique expresamente inicio; se permite diseño con fixtures en paralelo después del GO correspondiente.
+Registro: 24/12/2026 (Lima). Padre: [#6](https://github.com/romeladlc-prog/quant-pattern-agent/issues/6). Plan y auditoría: [PR #7](https://github.com/romeladlc-prog/quant-pattern-agent/pull/7), [plan maestro](PLAN_MAESTRO_V2.md), [auditoría](AUDITORIA_CIENTIFICA_V2.md). El OWNER autorizó continuar con la descomposición; posteriormente confirmó Codex como desarrollador (no Claude) y mantener Quant público por el momento. Véase [evaluación de reutilización de código público](REUTILIZACION_OPEN_SOURCE_V2.md). **Planificación, no GO de implementación ni cierre de hallazgos.** Los equipos son roles propuestos, no agentes ya desplegados o asignados. Las dependencias siguientes son de aceptación, salvo cuando se indique expresamente inicio; se permite diseño con fixtures en paralelo después del GO correspondiente.
 
 ## 1. Matriz de 20 issues
 
@@ -47,13 +47,13 @@ Ruta crítica científica: #8/#9 → #10 → #11/#12 → #13 → #16 → #17 →
 1. OWNER ratifica G0, criterios, visibilidad y alcance de primera ola. Revisión verdaderamente independiente del plan/auditoría: quien escribe no se autoaprueba. El informe previo fue una revisión multidisciplinaria por ChatGPT, no dictamen externo.
 2. Director científico fija prioridades y contratos, delega integración a un responsable y no se convierte en cuello de botella. Proponer agentes y sus worktrees solo al ejecutar; no afirmar que están trabajando.
 3. Cada issue: diseño y protocolo, implementación autorizada, pruebas, PR con evidencia, revisión ajena al autor, resolución de observaciones, GO correspondiente y verificación posfusión. Un candidato integrado y SHAs exactos; conservar #4/#5 y no duplicar ni fusionar sin sus controles.
-4. Hallazgos AC-01..13 permanecen abiertos hasta evidencia. #8 también recoge la decisión de privacidad: recomendado privado antes de publicar propiedad intelectual específica; verificar acceso de colaboradores y consecuencias para GitHub Actions/cuotas/servicios. Cambiar a privado no retira copias públicas ya existentes. No cambiar sin decisión explícita. Al registrar este backlog el repositorio es público.
+4. Hallazgos AC-01..13 permanecen abiertos hasta evidencia. #8 también recoge la decisión de privacidad: el OWNER decidió mantener público por el momento; reconsiderar solo mediante nueva decisión expresa antes de publicar información sensible. Verificar acceso de colaboradores y consecuencias de una eventual modificación para GitHub Actions/cuotas/servicios. Cambiar a privado no retira copias públicas ya existentes. No cambiar sin decisión explícita. Al registrar este backlog el repositorio es público.
 5. US$0 nuevas suscripciones; no TradingView ni MCP, no nuevos planes de datos/IA. Credenciales y RAW licenciados fuera de GitHub, resultados agregados sanitizados. No operar dinero real, no inventar estadísticas. Si no se dispone de datos o no hay ventaja validada, mostrar estado honesto y conservar valor descriptivo.
 6. No marcar como bloqueante una hipótesis científicamente negativa: los requisitos de calidad y evidencia son diferentes de demostrar ventaja. Modelo no apto permanece experimental/descriptivo/no evaluable. UAT de interfaz no certifica predicción.
 
 ## 4. Próximas decisiones
 
-- Ratificar revisión independiente de G0 y revisión de visibilidad (#8), no confundir aprobación del backlog con autorización de publicar estrategias privadas.
+- Ratificar revisión independiente de G0 (#8). Visibilidad pública decidida por OWNER; no confundirla con autorización de publicar datos, secretos o estrategias sensibles. Codex será responsable de ejecución; evaluación de reutilización antes de implementar.
 - Priorizar I0 y trabajo visual con fixtures; documentar protocolo científico antes de probar holdout.
 - Confirmar acceso Basic/SIP y derechos reales sin contratar nada.
 - Acordar definición y criterios cuantitativos de aceptación por objetivo antes de experimentos; no fijar umbrales a posteriori.
