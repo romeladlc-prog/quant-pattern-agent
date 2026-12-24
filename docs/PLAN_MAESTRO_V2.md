@@ -118,6 +118,8 @@ Propuesta de organización: OWNER decide alcance/gasto; Director científico est
 
 ## 8. Hoja de ruta incremental y dependencias
 
+**Backlog de ejecución:** [BACKLOG_V2.md](BACKLOG_V2.md) indexa los 20 issues #8–#27, sus responsables propuestos, dependencias parciales, olas I0–I4 y condiciones de autorización. Los 13 hallazgos permanecen abiertos hasta evidencia de cierre.
+
 No sustituir F1–13 ni crear fases ficticiamente cerradas. Epics propuestos:
 | Epic | Alcance y salida comprobable | Dependencia |
 |---|---|---|
