@@ -4,6 +4,8 @@ Fecha: 2026-12-24. Registro de dirección: [issue #6](https://github.com/romelad
 
 > **Revisión crítica del 24/12/2026:** [Auditoría científica y técnica V2](AUDITORIA_CIENTIFICA_V2.md). Dictamen documental conforme con observaciones; 4 hallazgos críticos, 6 altos y 3 medios pendientes. El anexo propone criterios y entregas incrementales, sujetos a ratificación y revisión independiente; no supone cierre de hallazgos ni GO de implementación.
 
+**Decisión posterior del OWNER (24/12/2026):** Codex es el desarrollador de Quant, no Claude; el repositorio se mantiene público por ahora. Esta decisión resuelve la elección actual de visibilidad, no la auditoría de seguridad/licencias ni la revisión independiente. Antes de desarrollar, evaluar [reutilización de código público](REUTILIZACION_OPEN_SOURCE_V2.md), priorizando licencias permisivas y preservando el núcleo Quant. No se autoriza importación automática ni gastos.
+
 ## 1. Decisiones de dirección
 
 | ID | Decisión de alcance |
@@ -137,13 +139,13 @@ Ruta crítica científica A -> B -> C -> D -> E/G -> I; UX puede avanzar en para
 
 ## 9. Puertas de aceptación y asuntos abiertos
 
-- G0 documental: OWNER revisa alcance y propuestas; resolver visibilidad pública antes de publicar propiedad intelectual específica. No cambiar visibilidad de forma unilateral.
+- G0 documental: OWNER revisa alcance y propuestas; respetar decisión de mantener público y revisar qué información sensible no debe publicarse. No cambiar visibilidad de forma unilateral.
 - G1 datos: verificar permisos y cuotas Basic, feed y ajustes, calendario y disponibilidad; dataset versionado; sin claves en logs/commits.
 - G2 ciencia descriptiva: reproducir causalidad real y pruebas #4/#5, validar outputs con flags, documentar modelos permitidos por finalidad.
 - G3 investigación predictiva: protocol preregistrado, ausencia de leakage (incluidas etiquetas futuras y resultados de episodios), baselines y OOS, intervalos, costos, registro de variantes; no certificar ventaja si no supera criterios acordados.
 - G4 interfaz: ocho páginas con sincronización, gráfico y herramientas, accesibilidad, fecha/fuente/estado visible; no confundir simulación con dato real.
 - G5 integración: tests offline/sintéticos/reales autorizados, evaluación prospectiva, revisión independiente, seguridad y presupuesto verificados; no órdenes reales.
-- Decisiones abiertas: límites exactos de universo e históricos, benchmarks y umbrales de aceptación estadística, tecnología y licencia de visualización, almacenamiento y retención, proveedor IA y cuota (sin gasto nuevo), alcance de opciones, política de privacidad, diseño visual definitivo. No bloquear documentación por estas propuestas; resolver antes de los trabajos dependientes.
+- Decisiones abiertas: límites exactos de universo e históricos, benchmarks y umbrales de aceptación estadística, tecnología y licencia de visualización, almacenamiento y retención, proveedor IA y cuota (sin gasto nuevo), alcance de opciones, controles de privacidad (visibilidad pública decidida), diseño visual definitivo. No bloquear documentación por estas propuestas; resolver antes de los trabajos dependientes.
 
 ## 10. Referencias metodológicas para verificar antes de implementar
 
