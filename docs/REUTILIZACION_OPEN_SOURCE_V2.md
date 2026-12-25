@@ -37,3 +37,7 @@ Prioridad 3: TradingAgents y skfolio para fases posteriores; no adelantar IA/ML 
 GitHub informa license:null para el repositorio público. Visibilidad pública no concede automáticamente derecho general de copiar/modificar/redistribuir; véase [GitHub Licensing](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/licensing-a-repository). No añadir una licencia propia sin decisión del OWNER. Conservar licencias de terceros cuando se adopten; analizar por separado derechos de proveedores de datos. Mantener público por ahora no elimina controles de secretos y datos.
 
 Estado: candidatos documentados, sin clonación, ejecución, importación o cambios de código. Validación independiente y prueba de concepto pendientes de autorización de ejecución.
+
+## Evaluación técnica detallada
+
+Véase [EVALUACION_TECNICA_OPEN_SOURCE_V2.md](EVALUACION_TECNICA_OPEN_SOURCE_V2.md): SHAs auditados, rutas y funciones verificadas, limitaciones y tres POCs propuestos a Codex. OpenTerminalUI selectivo para frontend, Talyx como referencia de controles causales y Alpaca SIP, Qlib opcional para ML/experimentos. No se adopta ningún repositorio completo ni se integra código sin GO y pruebas.
