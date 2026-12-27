@@ -107,3 +107,12 @@ def test_dividend_listed_twice_counts_once_and_different_amounts_add():
     special = normalize_actions({"cash_dividends": [{**DIVIDEND, "rate": 1.5}, {**DIVIDEND, "rate": .5}]}, LATE)
     assert np.allclose(adjust_as_of(raw, special, LATE, dividends=True).bars.close, 98)
     assert np.allclose(total_return_index(raw, special, LATE), 1)
+
+
+def test_capital_gains_block_total_return_but_not_a_split_adjustment():
+    raw, actions = bars([100]*5), normalize_actions({"capital_gains_distributions": [DIVIDEND]}, LATE)
+    assert adjust_as_of(raw, actions, LATE).bars.close.tolist() == [100]*5
+    with pytest.raises(ValueError, match="capital_gains"):
+        total_return_index(raw, actions, LATE)
+    with pytest.raises(ValueError, match="símbolo"):
+        normalize_actions({"reorganizations": [{"process_date": "2025-03-12"}]}, LATE)
