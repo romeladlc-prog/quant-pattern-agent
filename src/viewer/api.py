@@ -1,7 +1,7 @@
-"""Local read-only HTTP API for the viewer. Binds to localhost by default.
+"""Local read-only HTTP API for the viewer. Only this computer can reach it.
 
 Run: ``python -m src.viewer.api`` (needs requirements-viewer.txt). sip and iex need the
-Alpaca keys in the local .env; the keys never leave this process. Market data stays in
+Alpaca keys in the local .env; the keys never reach the browser. Market data stays in
 memory and is never replaced by fixtures: a failed download is an error.
 """
 from __future__ import annotations
@@ -74,11 +74,10 @@ def _parse_as_of(value: str | None) -> pd.Timestamp | None:
     return stamp.tz_convert("UTC")
 
 
-def create_app(service: SnapshotService, dist: Path = DIST, data: market.MarketData | None = None,
-               hosts: tuple[str, ...] = ("127.0.0.1", "localhost")) -> FastAPI:
+def create_app(service: SnapshotService, dist: Path = DIST, data: market.MarketData | None = None) -> FastAPI:
     app = FastAPI(title="Quant viewer API", version=SCHEMA_VERSION)
     # Another site cannot reach licensed data through a name that resolves to this machine.
-    app.add_middleware(TrustedHostMiddleware, allowed_hosts=list(hosts))
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost"])
     data = data or market.MarketData()
 
     @app.exception_handler(SnapshotError)
@@ -110,7 +109,7 @@ def create_app(service: SnapshotService, dist: Path = DIST, data: market.MarketD
         elif market.missing_keys():
             raise SnapshotError("feed_unavailable", "Faltan las claves de Alpaca en el archivo .env.", 404)
         else:
-            future = service.market(data.get(ticker, feed), ticker, timeframe, feed, stamp)
+            future = service.market(data.get(ticker, feed, stamp), ticker, timeframe, feed, stamp)
         return JSONResponse(future.result(), headers={"Cache-Control": "no-store"})
 
     if dist.is_dir():
@@ -121,7 +120,6 @@ def create_app(service: SnapshotService, dist: Path = DIST, data: market.MarketD
 def main() -> None:
     import uvicorn
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8765)
     args = parser.parse_args()
     service = SnapshotService()
@@ -130,7 +128,7 @@ def main() -> None:
         for ticker in fixtures.TICKERS:
             service.synthetic(ticker, timeframe)
     try:
-        uvicorn.run(create_app(service, hosts=("127.0.0.1", "localhost", args.host)), host=args.host, port=args.port, log_level="warning")
+        uvicorn.run(create_app(service), host="127.0.0.1", port=args.port, log_level="warning")
     finally:
         service.close()
 

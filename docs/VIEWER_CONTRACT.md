@@ -1,6 +1,6 @@
 # Contrato del visor: `quant.viewer.snapshot/0.3.0`
 
-Un snapshot es todo lo que el visor puede mostrar de un contexto en un instante `as_of`. Lo produce `src/viewer/snapshot.py`, lo valida `src/viewer/contract.py` y lo lee `poc/visual/src/api.ts`. Hoy solo existe con datos sintéticos.
+Un snapshot es todo lo que el visor puede mostrar de un contexto en un instante `as_of`. Lo produce `src/viewer/snapshot.py`, lo valida `src/viewer/contract.py` y lo lee `poc/visual/src/api.ts`. Existe con datos sintéticos y con datos de Alpaca.
 
 ## Regla temporal
 
@@ -35,7 +35,7 @@ Filtrar el snapshot completo en un instante da lo mismo que recalcular todo con 
 
 ## API local
 
-`python -m src.viewer.api` escucha en `127.0.0.1:8765` y solo lee. Las claves de Alpaca se leen del `.env` local y no salen de ese proceso. Solo responde a peticiones dirigidas a `127.0.0.1` o `localhost`.
+`python -m src.viewer.api` escucha en `127.0.0.1:8765` y solo lee. Las claves de Alpaca se leen del `.env` local, no salen del equipo y no llegan al navegador. La dirección no se puede cambiar, porque los datos tienen licencia. Solo responde a peticiones dirigidas a `127.0.0.1` o `localhost`.
 
 - `GET /api/v1/contexts`: activos, marcos y feeds, con el motivo de los que no están disponibles.
 - `GET /api/v1/snapshot?ticker=&timeframe=&feed=&session=&as_of=`: un snapshot.

@@ -97,14 +97,16 @@ class MarketData:
         self._locks: dict[tuple[str, str], Lock] = {}
         self._lock = Lock()
 
-    def get(self, ticker: str, feed: str) -> Download:
+    def get(self, ticker: str, feed: str, as_of: pd.Timestamp | None = None) -> Download:
+        """The kept download, or a new one if it is old or ends before an ``as_of`` already past."""
         key = (ticker, feed)
         with self._lock:
             lock = self._locks.setdefault(key, Lock())
         with lock:
             now = self._clock()
             kept = self._kept.get(key)
-            if kept is not None and now - kept.ingested_at < MAX_AGE:
+            covers = kept is not None and (as_of is None or as_of <= kept.ingested_at or as_of > now)
+            if covers and now - kept.ingested_at < MAX_AGE:
                 return kept
             try:
                 fresh = self._fetch(ticker, feed, now)

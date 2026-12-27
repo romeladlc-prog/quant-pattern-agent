@@ -92,9 +92,14 @@ def test_downloads_are_shared_for_a_few_minutes_and_failures_are_not_kept(data):
     first = store.get("NVDA", "sip")
     assert store.get("NVDA", "sip") is first
     store.get("NVDA", "iex")
+    now[0] += market.MAX_AGE/2
+    assert store.get("NVDA", "sip", NOW) is first
+    assert store.get("NVDA", "sip", now[0] + market.MAX_AGE) is first  # the future is refused later, not downloaded
+    renewed = store.get("NVDA", "sip", now[0])
+    assert renewed is not first
     now[0] += market.MAX_AGE
-    assert store.get("NVDA", "sip") is not first
-    assert asked == [("NVDA", "sip")]*2 + [("NVDA", "iex"), ("NVDA", "sip")]
+    assert store.get("NVDA", "sip") is not renewed
+    assert asked == [("NVDA", "sip")]*2 + [("NVDA", "iex")] + [("NVDA", "sip")]*2
 
 
 def test_a_provider_message_never_carries_the_keys(monkeypatch):
