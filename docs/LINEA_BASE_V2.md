@@ -14,6 +14,7 @@ Comandos: `python -m pytest -q` y `python validate_patterns.py --synthetic`.
 | PR #28 | `b6f79a3` | 100 aprobadas y 5 subtests | 4/4 | 43 s / 160 s |
 | #5 + #28 + #7 + #29, combinación de prueba | sin publicar | 168 aprobadas y 5 subtests | 4/4 | no comparable |
 | La anterior + #31 (`3af9641`) | sin publicar | 206 aprobadas y 5 subtests | no repetida | no comparable |
+| La anterior + #33 (`3538c3e`), con #29 en `246ebbc` | sin publicar | 235 aprobadas y 5 subtests | 4/4 | no comparable |
 
 - La sintética usa 4 activos de 600 barras diarias. Los tiempos son de una sola ejecución en una máquina compartida, así que solo orientan.
 - El issue #6 cita 88 pruebas para main. Eran las de la Fase 7; la Fase 6.1 (PR #3) se fusionó después y hoy son 92.
@@ -23,10 +24,12 @@ Comandos: `python -m pytest -q` y `python validate_patterns.py --synthetic`.
 
 1. #4 y luego #5, después de su validación con datos reales (#13).
 2. #29 y #31, sobre lo anterior.
-3. #28 y #30. Se combinan sin conflicto de texto con lo demás.
+3. #28, #33 y #30. Se combinan sin conflicto de texto con lo demás. #33 agrega `requirements-viewer.txt`.
 4. #7 y la rama de arranque, solo documentación y herramientas. No dependen de los anteriores.
 
 **Conflicto conocido entre #4 y #29**, en `src/patterns/evidence.py` y `CHANGELOG.md`. En `evidence.py` hay que conservar las dos partes: el `return` de #29, que elimina `_available`, y la función `attach_empty_timeframe` de #4. Con esa resolución pasan las 168 pruebas, y las 206 con #31. Las dos funciones crean las mismas columnas, con y sin `available_at`.
+
+**Fallo encontrado al combinar #29 y #33, ya corregido.** La unión entre timeframes fallaba si las fechas venían en resoluciones distintas (nanosegundos y microsegundos), algo que pandas 3 permite. Ninguna de las dos ramas lo mostraba por separado. #29 lo corrige en `246ebbc` con una prueba. La sintética 4/4 de la última fila se midió con esa misma corrección en `evidence.py`, antes de fusionar los últimos commits de #29 y #33.
 
 Falta una prueba que ninguna rama puede tener por separado: un timeframe de contexto vacío (#4) con barras que traen `available_at` (#29). Debe añadirse al integrar.
 
