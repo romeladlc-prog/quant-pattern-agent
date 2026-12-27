@@ -59,6 +59,14 @@ def test_early_close_excludes_postmarket_and_flags_short_block():
     assert bars.quality_flag.tolist() == ["short_block"] and bars.volume.iloc[0] == 14*1000
 
 
+def test_offgrid_bar_does_not_stand_in_for_a_missing_slot():
+    raw = quarter_hours("2025-03-10")
+    stamps = raw.index.get_level_values("timestamp").to_series().reset_index(drop=True)
+    stamps[3] += pd.Timedelta(minutes=5)
+    bars = dataset(raw_frame(stamps, raw.close), "2025-03-10", "2025-03-11", "1Hour").bars
+    assert bars.quality_flag.iloc[0] == "missing_slots"
+
+
 def test_missing_slot_and_regular_four_hour_blocks():
     raw = quarter_hours("2025-03-10")
     assert dataset(raw, "2025-03-10", "2025-03-11", "4Hour").bars.quality_flag.tolist() == ["ok", "short_block"]
@@ -198,6 +206,23 @@ def test_multitimeframe_context_waits_for_daily_availability():
         attach_timeframe(primary, build_evidence(daily.drop(columns="available_at"), "1Day", light=True).frame, "1Day")
 
 
+def test_block_closing_with_the_session_cannot_see_that_days_daily_bar():
+    # 12:00-16:00 closes at the same instant as the daily bar but is usable at 16:16, not 20:16.
+    days = ["2025-03-10", "2025-03-11", "2025-03-12"]
+    hours = pd.DatetimeIndex([]).tz_localize("UTC").append([pd.date_range(
+        f"{d} 04:00", f"{d} 20:00", freq="1h", inclusive="left", tz=mc.NY).tz_convert("UTC") for d in days])
+    window = ("2025-03-10", "2025-03-13")
+    blocks = dataset(raw_frame(hours, [100.]*len(hours)), *window, "4Hour", session="extended").bars
+    daily = dataset(daily_raw(*days[::2]), *window).bars
+    joined = attach_timeframe(build_evidence(blocks, "4Hour").frame,
+                              build_evidence(daily, "1Day", light=True).frame, "1Day")
+    clock = joined.close_time.dt.tz_convert(mc.NY)
+    afternoon, evening = (joined.loc[clock.dt.hour.eq(hour)].reset_index(drop=True) for hour in (16, 20))
+    assert afternoon.d1_close_time.isna().tolist() == [True, False, False]
+    assert afternoon.d1_close_time.tolist()[1:] == daily.close_time.tolist()[:2]
+    assert evening.d1_close_time.tolist() == daily.close_time.tolist()
+
+
 def test_joins_accept_frames_with_different_time_resolution():
     hourly = dataset(quarter_hours("2025-03-11"), "2025-03-11", "2025-03-12", "1Hour").bars
     daily = dataset(daily_raw("2025-03-10", "2025-03-10"), "2025-03-10", "2025-03-11").bars
@@ -229,6 +254,11 @@ def test_raw_store_is_write_once_and_detects_tampering(tmp_path):
     assert saved["feed"] == "sip"
     with pytest.raises(FileExistsError):
         save_raw(raw, request, tmp_path)
+    original = manifest.read_text(encoding="utf-8")
+    manifest.write_text(original.replace('"sip"', '"iex"'), encoding="utf-8")
+    with pytest.raises(ValueError, match="petición"):
+        load_raw(manifest)
+    manifest.write_text(original, encoding="utf-8")
     data = next(tmp_path.rglob("*.parquet"))
     data.write_bytes(data.read_bytes() + b"x")
     with pytest.raises(ValueError, match="manifiesto"):

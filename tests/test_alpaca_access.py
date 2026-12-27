@@ -8,6 +8,7 @@ from alpaca.data.historical import StockHistoricalDataClient
 
 import validate_alpaca_access as smoke
 from src.data import alpaca_client as client
+from src.data.corporate_actions import download_actions
 from tests.data_fixtures import daily_raw, dataset
 
 NOW = pd.Timestamp("2025-06-02T15:00Z")
@@ -114,3 +115,29 @@ def test_failed_report_is_sanitized(requests):
     report = smoke.run(["ARM"], NOW, None)
     assert [c["status"] for c in report["checks"]] == ["failed", "failed"]
     assert KEY not in json.dumps(report)
+
+
+def test_actions_query_covers_late_process_dates_and_filters_by_ex_date(requests, monkeypatch):
+    seen = []
+
+    class Actions:
+        error = None
+
+        def __init__(self, key, secret): pass
+
+        def get_corporate_actions(self, request):
+            seen.append(request)
+            if Actions.error is not None:
+                raise Actions.error
+            rows = [{"symbol": "ARM", "rate": .1, "ex_date": ex, "process_date": process} for ex, process in
+                    (("2025-04-30", "2025-05-02"), ("2025-05-01", "2025-05-20"), ("2025-05-30", "2025-08-15"))]
+            return type("Set", (), {"data": {"cash_dividends": rows}})()
+    monkeypatch.setattr("alpaca.data.historical.corporate_actions.CorporateActionsClient", Actions)
+    first, last = pd.Timestamp("2025-05-01").date(), pd.Timestamp("2025-05-30").date()
+    actions = download_actions(["ARM"], first, last)
+    assert [str(day) for day in actions.ex_date] == ["2025-05-01", "2025-05-30"]
+    assert seen[0].start < first and str(seen[0].end) >= "2025-08-15"
+    Actions.error = APIError(json.dumps({"message": f"forbidden {KEY}"}), Response(403))
+    with pytest.raises(client.AlpacaAccessError) as caught:
+        download_actions(["ARM"], first, last)
+    assert caught.value.reason == "forbidden" and KEY not in str(caught.value)

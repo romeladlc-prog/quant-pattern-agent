@@ -23,6 +23,8 @@ Las barras nuevas se obtienen con `download_dataset`; los campos se describen en
 
 La regla diaria se debe a que Alpaca documenta que las operaciones de horario extendido actualizan el volumen de la barra diaria ([Market Data FAQ](https://docs.alpaca.markets/us/docs/market-data-faq)). Para historia ya publicada, la disponibilidad es una reconstrucción (`availability_basis="reconstructed"`), no una observación.
 
+Alpaca puede listar dos veces un mismo dividendo (QQQ, ex-date 2022-09-19). El ajuste cuenta una sola vez los importes iguales de una misma ex-date y avisa. El ajuste solo por splits no revisa los dividendos.
+
 Limitaciones: Alpaca no informa cuándo se anunció una acción corporativa, así que se usa la ex-date. El calendario es el conocido hoy: el cierre del 09/01/2025 no se sabía con meses de antelación. No hay cobertura verificada de deslistados, por lo que todo universo debe declarar su sesgo.
 
 ### Acceso comprobado con la cuenta de Romel (2026-12-26, hora de Lima)

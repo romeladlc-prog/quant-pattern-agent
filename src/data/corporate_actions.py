@@ -16,6 +16,7 @@ d24906dfe47a4798a931ce7824e06b8b2844c7d5; see third_party/TalyxTerminal/README.m
 """
 from __future__ import annotations
 
+import warnings
 from dataclasses import dataclass, replace
 from datetime import date, timedelta
 
@@ -86,8 +87,14 @@ def download_actions(symbols: list[str], start: date, end: date) -> pd.DataFrame
     return actions.loc[actions.ex_date.map(lambda d: start <= d <= end).astype(bool)].reset_index(drop=True)
 
 
-def _effective(actions: pd.DataFrame, dataset: BarDataset, decision: pd.Timestamp) -> pd.DataFrame:
-    """Adjustable actions in effect at ``decision`` that fall inside the dataset."""
+def _effective(actions: pd.DataFrame, dataset: BarDataset, decision: pd.Timestamp,
+               dividends: bool) -> pd.DataFrame:
+    """Splits, and dividends if requested, in effect at ``decision`` inside the dataset.
+
+    Alpaca can list one cash dividend twice with different process dates (QQQ, ex-date
+    2022-09-19). Equal amounts on one ex-date count once, with a warning; different
+    amounts (regular plus special) are added. A repeated split is refused.
+    """
     if dataset.meta.adjustment != "raw":
         raise ValueError("Se parte siempre de precios RAW.")
     if dataset.bars.empty:
@@ -100,13 +107,22 @@ def _effective(actions: pd.DataFrame, dataset: BarDataset, decision: pd.Timestam
     if not refused.empty:
         listed = ", ".join(f"{r.type} {r.ex_date}" for r in refused.itertuples())
         raise ValueError(f"Acciones sin ajuste soportado para {dataset.meta.symbol}: {listed}.")
-    inside = inside.loc[inside.type.isin(ADJUSTABLE)]
-    if inside.duplicated(["type", "ex_date", "split_ratio", "cash"]).any():
-        raise ValueError("Acciones corporativas duplicadas.")
-    mixed = inside.groupby("ex_date").type.agg(lambda t: bool(set(t) & SPLITS) and "cash_dividend" in set(t))
-    if len(mixed) and mixed.any():
+    splits = inside.loc[inside.type.isin(SPLITS)]
+    if splits.duplicated("ex_date").any():
+        raise ValueError("Más de un split con la misma ex_date.")
+    if not dividends:
+        return splits
+    cash = inside.loc[inside.type.eq("cash_dividend")]
+    repeated = cash.duplicated(["ex_date", "cash"])
+    if repeated.any():
+        days = ", ".join(map(str, cash.ex_date[repeated]))
+        warnings.warn(f"Dividendo repetido de {dataset.meta.symbol} contado una vez: {days}.", stacklevel=3)
+        cash = cash.loc[~repeated]
+    if cash.ex_date.isin(splits.ex_date).any():
         raise ValueError("Split y dividendo con la misma ex_date: las unidades del dividendo son ambiguas.")
-    return inside
+    total = cash.groupby("ex_date").cash.transform("sum")
+    cash = cash.assign(cash=total).drop_duplicates("ex_date")
+    return pd.concat([splits, cash]).sort_values("ex_date", ignore_index=True)
 
 
 def adjust_as_of(dataset: BarDataset, actions: pd.DataFrame, decision_at, *,
@@ -126,12 +142,12 @@ def adjust_as_of(dataset: BarDataset, actions: pd.DataFrame, decision_at, *,
     days = bars.open_time.dt.tz_convert(mc.NY).dt.date
     price = pd.Series(1.0, index=bars.index)
     volume = pd.Series(1.0, index=bars.index)
-    for action in _effective(actions, scoped, decision).itertuples():
+    for action in _effective(actions, scoped, decision, dividends).itertuples():
         before = days < action.ex_date
         if action.type in SPLITS:
             price.loc[before] /= action.split_ratio
             volume.loc[before] *= action.split_ratio
-        elif dividends:
+        else:
             previous = mc.sessions(days.iloc[0], action.ex_date - timedelta(days=1))[-1]
             if days.loc[before].iloc[-1] != previous:
                 raise ValueError(f"Falta el cierre RAW de {previous}, previo al dividendo {action.ex_date}.")
@@ -152,7 +168,7 @@ def total_return_index(dataset: BarDataset, actions: pd.DataFrame, decision_at) 
         raise ValueError("El retorno total se calcula con barras 1Day.")
     decision = utc(decision_at, "decision_at")
     bars = dataset.bars.loc[dataset.bars.available_at.le(decision)].reset_index(drop=True)
-    scoped = _effective(actions, replace(dataset, bars=bars), decision)
+    scoped = _effective(actions, replace(dataset, bars=bars), decision, True)
     days = bars.open_time.dt.tz_convert(mc.NY).dt.date
     if (dataset.meta.missing_sessions and
             scoped.ex_date.map(str).isin(dataset.meta.missing_sessions).any()):

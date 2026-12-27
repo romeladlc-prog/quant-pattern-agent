@@ -72,10 +72,13 @@ def test_unsupported_ambiguous_or_duplicated_actions_are_refused():
     raw = bars([100]*5)
     spin = {"source_symbol": "T", "source_rate": 1, "new_symbol": "S", "new_rate": .5,
             "ex_date": "2025-03-12", "process_date": "2025-03-12"}
-    for payload in ({"spin_offs": [spin]}, {"forward_splits": [SPLIT], "cash_dividends": [DIVIDEND]},
-                    {"forward_splits": [SPLIT, SPLIT]}):
+    for payload in ({"spin_offs": [spin]}, {"forward_splits": [SPLIT, SPLIT]}):
         with pytest.raises(ValueError):
             adjust_as_of(raw, normalize_actions(payload, LATE), LATE)
+    same_day = normalize_actions({"forward_splits": [SPLIT], "cash_dividends": [DIVIDEND]}, LATE)
+    with pytest.raises(ValueError, match="ambiguas"):
+        adjust_as_of(raw, same_day, LATE, dividends=True)
+    assert adjust_as_of(raw, same_day, LATE).bars.close.iloc[0] == 10
     actions = normalize_actions({"forward_splits": [SPLIT]}, LATE)
     with pytest.raises(ValueError, match="RAW"):
         adjust_as_of(adjust_as_of(raw, actions, LATE), actions, LATE)
@@ -91,3 +94,16 @@ def test_universe_is_dated_and_must_declare_bias():
     assert universe.members_on(date(2022, 1, 1)) == ("B",)
     with pytest.raises(ValueError, match="sesgo"):
         Universe("x", (), False, " ")
+
+
+def test_dividend_listed_twice_counts_once_and_different_amounts_add():
+    raw = bars([100, 100, 98, 98, 98])
+    twice = normalize_actions({"cash_dividends": [DIVIDEND, {**DIVIDEND, "process_date": "2025-04-30"}]}, LATE)
+    assert adjust_as_of(raw, twice, LATE).bars.close.tolist() == raw.bars.close.tolist()
+    with pytest.warns(UserWarning, match="2025-03-12"):
+        assert adjust_as_of(raw, twice, LATE, dividends=True).bars.close.iloc[0] == pytest.approx(98)
+    with pytest.warns(UserWarning, match="2025-03-12"):
+        assert np.allclose(total_return_index(raw, twice, LATE), 1)
+    special = normalize_actions({"cash_dividends": [{**DIVIDEND, "rate": 1.5}, {**DIVIDEND, "rate": .5}]}, LATE)
+    assert np.allclose(adjust_as_of(raw, special, LATE, dividends=True).bars.close, 98)
+    assert np.allclose(total_return_index(raw, special, LATE), 1)

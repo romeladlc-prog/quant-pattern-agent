@@ -147,55 +147,68 @@ def _raw_frame(raw: pd.DataFrame, symbol: str, start: pd.Timestamp, end: pd.Time
     return bars.sort_values("timestamp").reset_index(drop=True)
 
 
-def _valid(window: pd.DataFrame) -> bool:
-    values = window[OHLCV].to_numpy(float)
-    prices = window[OHLCV[:4]].to_numpy(float)
-    return bool(np.isfinite(values).all() and (prices > 0).all() and (window.volume >= 0).all() and
-                (window.high >= window[["open", "close", "low"]].max(axis=1)).all() and
-                (window.low <= window[["open", "close"]].min(axis=1)).all())
+def _valid(bars: pd.DataFrame) -> pd.Series:
+    """Row by row: finite, positive prices, non-negative volume and coherent high/low."""
+    values = bars[OHLCV].to_numpy(float)
+    opened, high, low, close, volume = values.T
+    return pd.Series(np.isfinite(values).all(axis=1) & (values[:, :4] > 0).all(axis=1) & (volume >= 0) &
+                     (high >= np.maximum(np.maximum(opened, close), low)) &
+                     (low <= np.minimum(opened, close)), index=bars.index)
 
 
-def _record(window: pd.DataFrame, label, opened, closed, available, ingested, flag: str) -> dict:
-    if not _valid(window):
-        flag = "invalid_ohlcv"
-    elif available > ingested:
-        flag = "in_progress"
-    return {"timestamp": label, "open_time": opened, "close_time": closed,
-            "available_at": available, "availability_basis": "reconstructed",
-            "open": window.open.iloc[0], "high": window.high.max(), "low": window.low.min(),
-            "close": window.close.iloc[-1], "volume": window.volume.sum(),
-            "is_complete": flag == "ok", "quality_flag": flag}
+def _assemble(bars: pd.DataFrame, block: pd.Series, times: pd.DataFrame, ingested) -> pd.DataFrame:
+    """One contract row per block of consecutive, sorted source bars.
+
+    ``times`` holds the block's times and its completeness flag, in block order. Invalid
+    prices and bars not final at download take precedence over that flag.
+    """
+    grouped = bars.groupby(block, sort=True)
+    flag = times["quality_flag"].mask(times["available_at"].gt(ingested), "in_progress")
+    flag = flag.mask(~_valid(bars).groupby(block, sort=True).all().to_numpy(), "invalid_ohlcv")
+    return times.assign(
+        quality_flag=flag, is_complete=flag.eq("ok"), availability_basis="reconstructed",
+        open=bars.open[~block.duplicated()].to_numpy(), high=grouped.high.max().to_numpy(),
+        low=grouped.low.min().to_numpy(), close=bars.close[~block.duplicated(keep="last")].to_numpy(),
+        volume=grouped.volume.sum().to_numpy())
 
 
-def _intraday(bars, timeframe, session, delay, ingested) -> list[dict]:
+def _intraday(bars, timeframe, session, delay, ingested) -> pd.DataFrame:
     length = LENGTH[timeframe]
     step = LENGTH[SOURCE_TIMEFRAME[timeframe, session]]
-    records = []
-    for day, group in bars.groupby(bars.timestamp.dt.tz_convert(mc.NY).dt.date, sort=True):
-        if not mc.is_session(day):
-            continue
-        opened, closed = mc.session_bounds(day, session)
-        group = group.loc[group.timestamp.ge(opened) & group.timestamp.lt(closed)]
-        for slot, window in group.groupby((group.timestamp - opened) // length, sort=True):
-            left = opened + slot * length
-            right = min(left + length, closed)
-            expected = pd.date_range(left, right, freq=step, inclusive="left")
-            flag = ("missing_slots" if list(window.timestamp) != list(expected) else
-                    "short_block" if right - left < length else "ok")
-            records.append(_record(window, left, left, right, right + delay, ingested, flag))
-    return records
+    days = bars.timestamp.dt.tz_convert(mc.NY).dt.date
+    bounds = {day: mc.session_bounds(day, session) for day in days.unique() if mc.is_session(day)}
+    bars, days = bars.loc[days.isin(list(bounds))], days.loc[days.isin(list(bounds))]
+    if bars.empty:
+        return pd.DataFrame(columns=BAR_COLUMNS)
+    opened, closed = (pd.to_datetime(days.map({day: edge[k] for day, edge in bounds.items()}), utc=True)
+                      for k in (0, 1))
+    inside = bars.timestamp.ge(opened) & bars.timestamp.lt(closed)
+    bars, opened, closed = bars.loc[inside], opened.loc[inside], closed.loc[inside]
+    if bars.empty:
+        return pd.DataFrame(columns=BAR_COLUMNS)
+    left = opened + (bars.timestamp - opened) // length * length
+    right = (left + length).where(left + length <= closed, closed)
+    first = ~left.duplicated()
+    times = pd.DataFrame({"timestamp": left[first], "open_time": left[first],
+                          "close_time": right[first]}).reset_index(drop=True)
+    times["available_at"] = times.close_time + delay
+    duration = times.close_time - times.open_time
+    on_grid = ((bars.timestamp - left) % step).eq(pd.Timedelta(0)).groupby(left, sort=True)
+    full = on_grid.all().to_numpy() & (on_grid.size().to_numpy() == np.ceil(duration / step).to_numpy())
+    times["quality_flag"] = np.select([~full, duration.lt(length)], ["missing_slots", "short_block"], "ok")
+    return _assemble(bars, left, times, ingested)
 
 
-def _daily(bars, delay, ingested) -> list[dict]:
-    records = []
-    for i in range(len(bars)):
-        window = bars.iloc[[i]]
-        day = mc.bar_session_date(window.timestamp.iloc[0])
-        opened, closed = mc.session_bounds(day)  # raises on a non-session label
-        final = mc.session_bounds(day, "extended")[1]
-        records.append(_record(window, window.timestamp.iloc[0], opened, closed,
-                               final + delay, ingested, "ok"))
-    return records
+def _daily(bars, delay, ingested) -> pd.DataFrame:
+    if bars.empty:
+        return pd.DataFrame(columns=BAR_COLUMNS)
+    days = [mc.bar_session_date(stamp) for stamp in bars.timestamp]
+    regular = [mc.session_bounds(day) for day in days]  # raises on a non-session label
+    times = pd.DataFrame({"timestamp": bars.timestamp, "open_time": [edge[0] for edge in regular],
+                          "close_time": [edge[1] for edge in regular],
+                          "available_at": [mc.session_bounds(day, "extended")[1] + delay for day in days],
+                          "quality_flag": "ok"})
+    return _assemble(bars, bars.timestamp, times, ingested)
 
 
 def _missing_sessions(days: set, start, end) -> tuple[str, ...]:
@@ -224,16 +237,16 @@ def build_dataset(raw: pd.DataFrame, *, symbol: str, start, end, timeframe: str,
         raise ValueError("start debe ser anterior a end.")
     bars = _raw_frame(raw, symbol, first, last)
     if timeframe in ("1Day", "1Week"):
-        records = _daily(bars, policy.total, ingested)
+        frame = _daily(bars, policy.total, ingested)
         days = {mc.bar_session_date(stamp) for stamp in bars.timestamp}
     else:
-        records = _intraday(bars, timeframe, session, policy.total, ingested)
-        days = {r["timestamp"].tz_convert(mc.NY).date() for r in records}
+        frame = _intraday(bars, timeframe, session, policy.total, ingested)
+        days = set(pd.to_datetime(frame.timestamp, utc=True).dt.tz_convert(mc.NY).dt.date)
     meta = BarMeta(symbol=symbol, timeframe="1Day" if timeframe == "1Week" else timeframe,
                    session=session, feed=feed, adjustment=adjustment, ingested_at=ingested,
                    start=first, end=last, symbol_asof=symbol_asof,
                    missing_sessions=_missing_sessions(days, first, min(last, ingested)))
-    dataset = seal(pd.DataFrame(records, columns=BAR_COLUMNS), meta)
+    dataset = seal(frame, meta)
     return weekly_from_daily(dataset) if timeframe == "1Week" else dataset
 
 
@@ -246,20 +259,24 @@ def weekly_from_daily(daily: BarDataset) -> BarDataset:
         raise ValueError("La barra semanal se construye desde 1Day.")
     bars = daily.bars
     days = bars.open_time.dt.tz_convert(mc.NY).dt.date
+    if bars.empty:
+        return seal(bars, replace(daily.meta, timeframe="1Week"))
+    week = days.map(lambda d: d - timedelta(days=d.weekday()))
     records = []
-    for monday, window in bars.groupby(days.map(lambda d: d - timedelta(days=d.weekday())), sort=True):
+    for monday, window in bars.groupby(week, sort=True):
         expected = mc.sessions(monday, monday + timedelta(days=6))
         present = list(days.loc[window.index])
-        closing = mc.session_bounds(expected[-1])[1]
         delay = window.available_at.iloc[-1] - mc.session_bounds(present[-1], "extended")[1]
         available = mc.session_bounds(expected[-1], "extended")[1] + delay
         flag = ("missing_sessions" if present != expected else
                 "ok" if window.is_complete.all() else
                 window.quality_flag.loc[~window.is_complete].iloc[0])
-        records.append(_record(window, window.timestamp.iloc[0], mc.session_bounds(expected[0])[0],
-                               closing, max(available, window.available_at.max()),
-                               daily.meta.ingested_at, flag))
-    return seal(pd.DataFrame(records, columns=BAR_COLUMNS), replace(daily.meta, timeframe="1Week"))
+        records.append({"timestamp": window.timestamp.iloc[0],
+                        "open_time": mc.session_bounds(expected[0])[0],
+                        "close_time": mc.session_bounds(expected[-1])[1],
+                        "available_at": max(available, window.available_at.max()), "quality_flag": flag})
+    frame = _assemble(bars, week, pd.DataFrame(records), daily.meta.ingested_at)
+    return seal(frame, replace(daily.meta, timeframe="1Week"))
 
 
 def usable_at(dataset: BarDataset, decision_at) -> pd.DataFrame:
