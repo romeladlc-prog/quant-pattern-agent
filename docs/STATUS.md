@@ -8,12 +8,12 @@ Corte: 27/12/2026 UTC (26/12 en Lima). Lo edita solo el coordinador. GitHub prev
 
 ## Ramas y PR
 
-**main: `85cdeef`.** Romel aprobó el 27/12/2026 (UTC) fusionar la candidata #34, que integra #4, #5, #7, #28, #30, #32 y #33 completos, #29 hasta `a97c16c` y #31 hasta `536bdd5`. El trabajo nuevo parte de main.
+**main: `5969a36`.** Romel aprobó el 27/12/2026 (UTC) fusionar la candidata #34 (`85cdeef`) y después #29 en `f904840`. Integra #4, #5, #7, #28, #29, #30, #32 y #33 completos, y #31 hasta `536bdd5`. El trabajo nuevo parte de main.
 
 | PR abierto | Contenido | Le falta |
 |---|---|---|
-| #29, en `f904840` | Corrige E1 (abajo). Conforme; con main pasan 273 pruebas | Aprobación de Romel |
-| #31 | Protocolo de pronósticos AC-06/2 | Cambiar la base a main y aprobación de Romel. Conforme en `56ada98` |
+| #31 | Protocolo de pronósticos AC-06/2 | Aprobación de Romel. Conforme en `56ada98`; lo posterior está por revisar |
+| #36 | Visor con datos SIP e IEX reales | Auditoría y aprobación de Romel |
 
 ## Frentes activos
 
@@ -21,8 +21,8 @@ Corte: 27/12/2026 UTC (26/12 en Lima). Lo edita solo el coordinador. GitHub prev
 |---|---|---|
 | Infraestructura y coordinación | #6, #9 | `claude/project-thread-7eopn5` |
 | Validación científica | #13, #14, #16 | `claude/project-thread-u73y2b` (PR #31) |
-| Datos Alpaca SIP | #10, #11, #12 | `claude/project-thread-x92efh` (PR #29) |
-| Visor profesional | #20 | `claude/project-thread-l530g6` (PR nuevo desde main) |
+| Datos Alpaca SIP | #10, #11, #12 | Fusionado (#29) |
+| Visor profesional | #20 | `claude/project-thread-l530g6` (PR #36) |
 | Qlib, prueba aislada | #22, #24 | Terminado: no adoptar |
 | Auditoría independiente | #8 | Hilo "Auditar los avances de Quant V2", dictamen publicado |
 
@@ -30,10 +30,9 @@ Modelos comprobados el 27/12/2026: el alias `opus` ejecuta `claude-opus-5-6` y `
 
 ## Bloqueantes
 
-- **E1, en main:** `download_actions` pierde acciones corporativas, splits incluidos, si la consulta supera 1000 registros. Hasta fusionar #29, no usar main para ajustar muchos activos a la vez.
 - E2, visor: rechaza series con `capital_gains_distribution`. Falla de forma segura; se corrige en un PR nuevo.
-- [Auditoría independiente](https://github.com/romeladlc-prog/quant-pattern-agent/issues/8#issuecomment-8109082069): dio por conforme #34 y lo retiró por E1 cuando ya estaba fusionado.
-- Cada fusión nueva necesita la aprobación de Romel; la del 27/12 cubría solo #34.
+- [Auditoría independiente](https://github.com/romeladlc-prog/quant-pattern-agent/issues/8#issuecomment-8109168850): E1, cerrado con #29. Queda E2.
+- Cada fusión nueva necesita la aprobación de Romel; las del 27/12 cubrían solo #34 y #29.
 - Regímenes: reproducibles con datos reales, pero la etiqueta puede cambiar de significado al reajustar (#13). HMM2 y Markov2 quedan solo como descripción.
 - Un `ALPACA_DATA_FEED=iex` guardado en `.env` prevalece sobre SIP. Conviene revisarlo en el equipo de Romel.
 - Macro con datos reales: validación en curso en el equipo de Romel (#13).

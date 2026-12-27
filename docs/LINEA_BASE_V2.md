@@ -38,6 +38,8 @@ Comandos: `python -m pytest -q` y `python validate_patterns.py --synthetic`.
 
 Todo con datos sintéticos, en Linux y Python 3.12.3. Falta repetirlo en Windows. Las pruebas de regímenes, navegador y `poc/ml_qlib` se ejecutaron en local con #31 en `1c56ddb`; las demás, en el SHA indicado.
 
+Después se fusionó #29 en `f904840` (main `5969a36`), que corrige la descarga de más de 1000 acciones corporativas. Con ese cambio pasan 273 pruebas y 5 subtests.
+
 Cambios propios de la candidata: la resolución de los conflictos, `tests/test_context_availability_integration.py` y el índice de copias sin las entradas que #33 sustituye.
 
 ## Conflictos resueltos
