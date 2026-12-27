@@ -119,3 +119,65 @@ EWMA frente a la persistencia de 20 sesiones, periodo principal:
 **Prueba final.** Con el mismo mínimo de este protocolo, todavía no es posible: entre el 2026-09-18 y hoy hay unas 70 sesiones selladas, unas 14 decisiones, y hacen falta 30 fechas independientes. A 5 sesiones eso exige unas 150 sesiones, hacia finales de abril de 2027; a 10, el doble, hacia finales de noviembre de 2027. Las etiquetas siguen selladas.
 
 **Desviación.** `decisions.csv` trae 36 filas en vez de 33. Cuando ningún ajuste EGARCH convergía, el código añadía también filas a 5, 10 y 20 sesiones, que el protocolo no evalúa (14 casos, TLT e IWM). Quitarlas no cambia ninguna cifra, lectura ni candidato. Corregido después del resultado; no se repitió la ejecución.
+
+### Las 33 comparaciones
+
+Agregados de `decisions.csv`. Una diferencia negativa favorece al modelo; en negrita, los candidatos. El p de Holm, la asimetría, los activos a favor y los pronósticos sustituidos son del periodo principal, que es el único que decide.
+
+Volatilidad frente a EWMA (diferencia de QLIKE):
+
+| h | Modelo | Diferencia | Sin feb–jun 2020 | Reciente | p de Holm | Asimetría | Activos a favor | Sustituidos |
+|---|---|---|---|---|---|---|---|---|
+| 1 | EGARCH | −0.021 | −0.008 | −0.030 | 1 | −2.4 | 82 % | 0.76 % |
+| 1 | GARCH | −0.016 | −0.002 | −0.019 | 1 | −2.1 | 59 % | 0.00 % |
+| 1 | GJR-GARCH | −0.008 | 0.010 | −0.008 | 1 | 0.6 | 65 % | 0.00 % |
+| 1 | HAR | 0.016 | 0.036 | 0.031 | 1 | 0.6 | 29 % | 0.03 % |
+| 5 | GARCH | −0.043 | −0.027 | −0.044 | 0.51 | −3.1 | 82 % | 0.00 % |
+| 5 | GJR-GARCH | −0.038 | −0.025 | −0.042 | 0.83 | −0.0 | 85 % | 0.00 % |
+| 5 | HAR | 0.002 | −0.006 | −0.032 | 1 | 1.7 | 44 % | 0.13 % |
+| 10 | GARCH | −0.055 | −0.032 | −0.051 | 0.52 | −3.1 | 82 % | 0.00 % |
+| 10 | GJR-GARCH | −0.049 | −0.029 | −0.049 | 0.83 | −3.8 | 82 % | 0.00 % |
+| 10 | HAR | 0.015 | −0.014 | −0.039 | 1 | 10.3 | 38 % | 0.18 % |
+| 20 | GARCH | −0.091 | −0.042 | −0.063 | 0.83 | −9.0 | 85 % | 0.00 % |
+| 20 | GJR-GARCH | −0.078 | −0.039 | −0.063 | 0.83 | −7.0 | 88 % | 0.00 % |
+| 20 | HAR | −0.005 | −0.026 | −0.043 | 1 | 3.2 | 47 % | 0.17 % |
+
+EWMA frente a la persistencia (diferencia de QLIKE):
+
+| h | Modelo | Diferencia | Sin feb–jun 2020 | Reciente | p de Holm | Asimetría | Activos a favor | Sustituidos |
+|---|---|---|---|---|---|---|---|---|
+| 1 | EWMA | −0.056 | −0.065 | −0.087 | 0.016 | −3.3 | 94 % | 0.00 % |
+| 5 | **EWMA** | −0.066 | −0.077 | −0.077 | 0.0006 | 0.2 | 100 % | 0.00 % |
+| 10 | **EWMA** | −0.072 | −0.085 | −0.076 | 0.0006 | 1.2 | 100 % | 0.00 % |
+| 20 | EWMA | −0.065 | −0.096 | −0.088 | 0.058 | 12.2 | 100 % | 0.00 % |
+
+Retorno frente a cero (diferencia de error cuadrático, en millonésimas):
+
+| h | Modelo | Diferencia | Sin feb–jun 2020 | Reciente | p de Holm | Asimetría | Activos a favor | Sustituidos |
+|---|---|---|---|---|---|---|---|---|
+| 1 | AutoReg | −3.7 | 2.8 | 0.1 | 1 | −7.2 | 71 % | 0.00 % |
+| 1 | hist_mean | −2.2 | −2.0 | −1.6 | 1 | 0.2 | 85 % | 0.00 % |
+| 1 | kalman_level | −4.0 | 1.0 | 2.0 | 1 | −7.3 | 65 % | 0.00 % |
+| 1 | kalman_trend | −4.1 | 0.3 | 0.7 | 1 | −5.1 | 71 % | 0.00 % |
+| 5 | AutoReg | 29.5 | −0.3 | −0.0 | 1 | 5.1 | 26 % | 0.00 % |
+| 5 | hist_mean | 1.7 | 1.9 | −10.2 | 1 | 1.2 | 29 % | 0.00 % |
+| 5 | kalman_level | −5.5 | −5.9 | 4.0 | 1 | −0.2 | 71 % | 0.00 % |
+| 5 | kalman_trend | 61.2 | 11.1 | 0.2 | 1 | 12.9 | 24 % | 0.00 % |
+| 10 | AutoReg | 61.4 | 11.8 | −30.6 | 1 | 3.2 | 32 % | 0.00 % |
+| 10 | hist_mean | 5.4 | 7.1 | −45.5 | 1 | 0.9 | 38 % | 0.00 % |
+| 10 | kalman_level | −5.3 | −11.7 | 2.6 | 1 | −0.2 | 59 % | 0.00 % |
+| 10 | kalman_trend | 207.7 | 54.2 | −12.8 | 1 | 11.6 | 18 % | 0.00 % |
+| 20 | AutoReg | 162.3 | 84.5 | −173.3 | 1 | 1.8 | 24 % | 0.00 % |
+| 20 | hist_mean | 34.3 | 47.0 | −187.8 | 1 | 1.1 | 35 % | 0.00 % |
+| 20 | kalman_level | −3.2 | −8.9 | 18.1 | 1 | 0.6 | 44 % | 0.00 % |
+| 20 | kalman_trend | 896.8 | 295.0 | −37.6 | 1 | 12.3 | 9 % | 0.00 % |
+
+Fechas usadas y, entre paréntesis, independientes:
+
+| Periodo | 1 | 5 | 10 | 20 |
+|---|---|---|---|---|
+| Principal | 287 (287) | 286 (286) | 285 (143) | 283 (71) |
+| Principal sin feb–jun 2020 | 266 (266) | 264 (264) | 262 (131) | 258 (65) |
+| Reciente | 151 (151) | 150 (150) | 149 (75) | 147 (37) |
+
+**Sin febrero a junio de 2020** la ventaja media de GARCH y GJR-GARCH sobre EWMA se reduce a 5, 10 y 20 sesiones, así que parte de ella viene de esos meses. A 1 sesión GJR-GARCH pasa a ser peor que EWMA. La ventaja de EWMA sobre la persistencia se mantiene y aumenta en los cuatro plazos.
