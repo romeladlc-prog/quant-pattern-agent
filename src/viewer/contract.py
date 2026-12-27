@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import math
 
-SCHEMA_VERSION = "quant.viewer.snapshot/0.1.0"
+SCHEMA_VERSION = "quant.viewer.snapshot/0.2.0"
 TIMEFRAMES = ("1Hour", "4Hour", "1Day", "1Week")
 AVAILABILITY = ("reconstructed", "observed")
 FEEDS = ("synthetic", "iex", "sip")
@@ -21,7 +21,8 @@ DATA_STATES = ("synthetic", "current", "stale", "empty")
 STATUSES = ("observed", "descriptive", "experimental", "validated", "not_evaluable")
 BAR_FIELDS = ("open_time", "close_time", "available_at", "open", "high", "low", "close", "volume")
 CONTEXT_FIELDS = ("ticker", "timeframe", "session", "feed", "adjustment", "as_of", "source",
-                  "currency", "is_synthetic", "calendar", "availability_basis", "data_version")
+                  "currency", "is_synthetic", "calendar", "availability_basis", "data_version",
+                  "adjustment_as_of")
 
 
 class ContractError(ValueError):
@@ -51,6 +52,9 @@ def validate_snapshot(snapshot: dict) -> dict:
     _require((snapshot["data_status"]["state"] == "synthetic") <= context["is_synthetic"],
              "data_status: synthetic state on market data")
     as_of, bars = context["as_of"], snapshot["bars"]
+    adjusted = context["adjustment_as_of"]
+    _require(adjusted is None or adjusted <= as_of, "context: prices adjusted after as_of")
+    _require(all(a["known_at"] <= as_of for a in snapshot["price_adjustments"]), "price_adjustments: known_at")
     n = len(bars["open_time"])
     for name in BAR_FIELDS:
         _require(len(bars[name]) == n, f"bars.{name}: length")

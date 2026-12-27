@@ -30,6 +30,13 @@ describe("knownAt", () => {
     expect(late.patterns[0].last.state).toBe("confirmed");
     expect(knownAt(snapshot, 4 * DAY - 1).patterns).toEqual([]);
   });
+  it("tells the price that traded before a later split", () => {
+    const split = { ...snapshot, price_adjustments: [{ type: "forward_split", known_at: 6 * DAY, split_ratio: 10 }] };
+    const before = knownAt(split, 5 * DAY);
+    expect(before.tradedPrice).toBeCloseTo(before.bars.close[4] * 10);
+    expect(knownAt(split, 6 * DAY).tradedPrice).toBeUndefined();
+    expect(knownAt({ ...split, price_adjustments: [{ type: "cash_dividend", known_at: 6 * DAY, split_ratio: null }] }, 5 * DAY).tradedPrice).toBeNull();
+  });
   it("answers before the first bar", () => {
     const none = knownAt(snapshot, 0);
     expect(none.count).toBe(0);

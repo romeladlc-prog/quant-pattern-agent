@@ -1,4 +1,4 @@
-# Contrato del visor: `quant.viewer.snapshot/0.1.0`
+# Contrato del visor: `quant.viewer.snapshot/0.2.0`
 
 Un snapshot es todo lo que el visor puede mostrar de un contexto en un instante `as_of`. Lo produce `src/viewer/snapshot.py`, lo valida `src/viewer/contract.py` y lo lee `poc/visual/src/api.ts`. Hoy solo existe con datos sintéticos.
 
@@ -21,9 +21,10 @@ Filtrar el snapshot completo en un instante da lo mismo que recalcular todo con 
 
 | Campo | Contenido |
 |---|---|
-| `context` | `ticker`, `timeframe`, `session`, `feed`, `adjustment`, `as_of`, `source`, `currency`, `is_synthetic`, `calendar`, `availability_basis`, `data_version` |
+| `context` | `ticker`, `timeframe`, `session`, `feed`, `adjustment`, `as_of`, `source`, `currency`, `is_synthetic`, `calendar`, `availability_basis`, `data_version`, `adjustment_as_of` |
 | `data_status` | `state` (`synthetic`, `current`, `stale`, `empty`), `last_available_at`, `complete_bars`, `partial_bars_excluded` |
 | `bars` | columnas de igual largo: `open_time`, `close_time`, `available_at`, `open`, `high`, `low`, `close`, `volume` |
+| `price_adjustments[]` | operaciones societarias ya incorporadas a los precios anteriores: `type`, `known_at` y `split_ratio` |
 | `series.<nombre>` | `label`, `unit`, `status`, `pane`, `producer` y `values`, un valor por barra; `null` significa no evaluable |
 | `swings[]` | `open_time` del extremo, `known_at` de su confirmación, `kind`, `price`, `label` |
 | `patterns[]` | un episodio con `timeline`: cada cambio de estado, puntaje o evidencia con su `known_at` |
@@ -43,7 +44,14 @@ Los errores tienen la forma `{"error": {"code", "message"}}`. Los códigos son `
 
 ## Conexión con el contrato de barras (#11)
 
-`dataset_snapshot` recibe los `BarDataset` del PR #29 y produce este mismo snapshot. Rechaza series que no compartan activo, sesión, feed, ajuste, fuente y moneda (`mixed_sources`), y fechas posteriores a la descarga. Las barras incompletas no llegan al motor y se cuentan en `partial_bars_excluded`.
+`dataset_snapshot` recibe los `BarDataset` del PR #29 y produce este mismo snapshot. Rechaza series que no compartan activo, sesión, feed, ajuste, fuente y moneda (`mixed_sources`), y fechas posteriores a la descarga. La fecha de ajuste también debe coincidir. Las barras incompletas no llegan al motor y se cuentan en `partial_bars_excluded`.
+
+Hay dos rechazos sobre precios que nadie vio en `as_of`:
+
+- `adjusted_after_as_of`: los precios incluyen ajustes conocidos después. Si ajustó el proveedor, cuenta la fecha de descarga.
+- `unadjusted_action`: una serie sin ajustar cruza un split u otra operación que cambia las unidades. Por eso la tabla de operaciones de #12 es obligatoria, aunque esté vacía. Los dividendos en efectivo se admiten.
+
+El replay puede retroceder a antes de un split que el snapshot ya incorpora. En ese caso el visor lo avisa y muestra el cierre que se veía entonces.
 
 La prueba `test_filtering_equals_recomputing_with_the_bar_contract` aplica la regla temporal sobre ese contrato con feriados, cierres adelantados y bloques cortos. Se omite mientras `src/data/bar_contract.py` no esté en la rama. Necesita también el cambio de `src/patterns/evidence.py` del PR #29, que une los marcos de contexto por `available_at`.
 

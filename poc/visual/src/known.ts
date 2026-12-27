@@ -8,6 +8,8 @@ export interface Known {
   count: number;
   bars: Bars; swings: Swing[]; patterns: KnownPattern[];
   series(name: string): Value[];
+  /** The price as it traded then, when a later action rescaled it: null if the snapshot cannot tell, undefined if nothing did. */
+  tradedPrice: number | null | undefined;
   /** Latest known value of a series. */
   latest(name: string): Value;
 }
@@ -27,7 +29,10 @@ export function knownAt(snapshot: Snapshot, decisionAt: number): Known {
     return timeline.length ? [{ ...pattern, timeline, last: timeline[timeline.length - 1] }] : [];
   });
   const series = (name: string) => snapshot.series[name]?.values.slice(0, count) ?? [];
-  return { snapshot, decisionAt, count, bars, patterns, series,
+  const later = snapshot.price_adjustments.filter(action => action.known_at > decisionAt);
+  const tradedPrice = !later.length || !count ? undefined
+    : later.some(action => action.split_ratio === null) ? null : later.reduce((price, action) => price * action.split_ratio!, bars.close[count - 1]);
+  return { snapshot, decisionAt, count, bars, patterns, series, tradedPrice,
     swings: snapshot.swings.filter(swing => swing.known_at <= decisionAt),
     latest: name => (count ? snapshot.series[name]?.values[count - 1] ?? null : null) };
 }

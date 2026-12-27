@@ -143,6 +143,22 @@ test("a drawing can be made with the keyboard alone", async ({ page }) => {
   await expect(page.locator("#drawing-count")).toHaveText("1 dibujo");
 });
 
+test("the replay says when a later split rescaled the prices", async ({ page }) => {
+  await page.route("**/api/v1/snapshot*", async route => {
+    const response = await route.fetch({ timeout: ENGINE }), snapshot = (await response.json()) as Snapshot;
+    snapshot.price_adjustments = [{ type: "forward_split", known_at: snapshot.bars.available_at[120], split_ratio: 10 }];
+    await route.fulfill({ response, json: snapshot });
+  });
+  await open(page);
+  await expect(page.locator("#adjusted")).toBeHidden();
+  await page.click("#replay-toggle");
+  const price = Number((await page.locator(".hero").textContent())!.split(" ")[0]);
+  await expect(page.locator("#adjusted")).toBeVisible();
+  const traded = /era ([\d.,]+)\.$/.exec((await page.locator("#adjusted").textContent())!)![1].replaceAll(",", "");
+  // The panel rounds the rescaled price to cents, so ten times it is within five.
+  expect(Math.abs(Number(traded) - price * 10)).toBeLessThanOrEqual(0.06);
+});
+
 test("layers are added and removed", async ({ page }) => {
   await open(page);
   const panes = () => page.evaluate(() => window.quantChart.chart.panes().length);

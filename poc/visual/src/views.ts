@@ -146,9 +146,9 @@ export function laboratory(known: Known): Node[] {
       h("tbody", {}, ...METRICS.map(name => { const item = series[name], value = known.latest(name);
         return h("tr", {}, h("td", {}, item.label), h("td", {}, PERCENT.has(item.unit) ? formatPercent(value, 2) : formatNumber(value)), h("td", {}, UNITS[item.unit] ?? item.unit), h("td", {}, sparkline(known.series(name))), h("td", {}, badge(value === null ? "not_evaluable" : item.status))); }))))),
     card("Modelos", h("div", { class: "scroll", tabindex: "0", role: "region", "aria-label": "Modelos" }, h("table", {},
-      h("thead", {}, h("tr", {}, ...["Modelo", "Uso previsto", "Apto hoy", "Advertencia"].map(title => h("th", { scope: "col" }, title)))),
-      h("tbody", {}, ...Object.values(models).map(model => h("tr", {}, h("td", {}, word(model.name)), h("td", {}, word(model.role)), h("td", {}, model.stable_for_current_use ? "Sí" : "Solo descriptivo"), h("td", {}, model.warning ? word(model.warning) : "—")))))),
-      h("p", { class: "note" }, `El estado viene del registro de la Fase 4.1, cuya revalidación con datos reales sigue pendiente. Avisos numéricos en todo el ajuste: ${warnings.length}.`)),
+      h("thead", {}, h("tr", {}, ...["Modelo", "Uso previsto", "Estado", "Advertencia"].map(title => h("th", { scope: "col" }, title)))),
+      h("tbody", {}, ...Object.values(models).map(model => h("tr", {}, h("td", {}, word(model.name)), h("td", {}, word(model.role)), h("td", {}, model.stable_for_current_use ? "Candidato" : "Solo descriptivo"), h("td", {}, model.warning ? word(model.warning) : "—")))))),
+      h("p", { class: "note" }, `Ningún modelo está validado: falta la revalidación con datos reales. Avisos numéricos en todo el ajuste: ${warnings.length}.`)),
   ];
 }
 

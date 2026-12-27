@@ -120,6 +120,9 @@ function renderSide(): void {
 }
 function refreshStatus(): void {
   const status = byId("status");
+  const traded = known?.tradedPrice;
+  byId("adjusted").hidden = traded === undefined;
+  byId("adjusted").textContent = traded === undefined ? "" : `Precios reajustados por una operación societaria posterior a esta fecha. ${traded === null ? "En ese momento se veían otros precios." : `El cierre que se veía entonces era ${formatNumber(traded)}.`}`;
   if (!snapshot || !known) { status.replaceChildren(); return; }
   const { context, data_status: data } = snapshot, partial = data.partial_bars_excluded;
   const state = { synthetic: "Datos sintéticos", current: "Actualizado", stale: "Desactualizado", empty: "Sin datos" }[data.state];

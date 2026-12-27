@@ -128,6 +128,16 @@ def test_api_never_serves_fixtures_as_market_data():
         service.close()
 
 
+def actions(*rows) -> pd.DataFrame:
+    """The columns of ``src.data.corporate_actions`` that the viewer reads."""
+    return pd.DataFrame([{"type": kind, "symbol": "TEST", "ex_date": pd.Timestamp(day).date(), "split_ratio": ratio,
+                          "known_at": pd.Timestamp(day, tz=NY).tz_convert("UTC")} for kind, day, ratio in rows],
+                        columns=["type", "symbol", "ex_date", "split_ratio", "known_at"])
+
+
+NONE = actions()
+
+
 def contract_datasets(ingested, **changes):
     """Invented bars in the shape of ``BarDataset``, for branches without ``src.data.bar_contract``."""
     out = {}
@@ -136,7 +146,7 @@ def contract_datasets(ingested, **changes):
         frame = bars.assign(open_time=bars.timestamp, close_time=bar_close_times(bars, timeframe),
                             availability_basis="reconstructed", is_complete=True)
         meta = dict(symbol="TEST", timeframe=timeframe, session="regular", feed="sip", adjustment="raw", source="alpaca",
-                    currency="USD", ingested_at=ingested, calendar="test", data_version="sip-raw-test")
+                    currency="USD", ingested_at=ingested, calendar="test", data_version="sip-raw-test", adjustment_asof=None)
         out[timeframe] = SimpleNamespace(bars=frame, meta=SimpleNamespace(**{**meta, **changes.get(timeframe, {})}))
     return out
 
@@ -146,28 +156,60 @@ def test_dataset_snapshot_labels_market_data_and_counts_partial_bars():
     datasets = contract_datasets(end)
     del datasets["4Hour"]
     datasets["1Week"].bars.loc[datasets["1Week"].bars.index[-1], "is_complete"] = False
-    snapshot = dataset_snapshot(datasets, "1Week", as_of=end)
+    snapshot = dataset_snapshot(datasets, "1Week", as_of=end, actions=NONE)
     assert (snapshot["context"]["feed"], snapshot["context"]["is_synthetic"]) == ("sip", False)
     assert snapshot["data_status"]["partial_bars_excluded"] == 1
     assert snapshot["data_status"]["state"] == "current"
     late = contract_datasets(end + pd.Timedelta(days=30))
     for dataset in late.values():
         dataset.bars = dataset.bars.loc[dataset.bars.available_at <= end]
-    assert dataset_snapshot(late, "1Week", as_of=end + pd.Timedelta(days=30))["data_status"]["state"] == "stale"
+    assert dataset_snapshot(late, "1Week", as_of=end + pd.Timedelta(days=30), actions=NONE)["data_status"]["state"] == "stale"
 
 
-@pytest.mark.parametrize("changes", [{"1Day": {"feed": "iex"}}, {"1Day": {"adjustment": "split"}}, {"1Day": {"symbol": "X"}}])
+@pytest.mark.parametrize("changes", [{"1Day": {"feed": "iex"}}, {"1Day": {"adjustment": "split"}}, {"1Day": {"symbol": "X"}},
+    {"1Day": {"adjustment_asof": pd.Timestamp("2024-03-01", tz="UTC")}}])
 def test_dataset_snapshot_rejects_mixed_sources(changes):
     end = at("2024-03-15 21:00")
     with pytest.raises(SnapshotError) as caught:
-        dataset_snapshot(contract_datasets(end, **changes), "1Week", as_of=end)
+        dataset_snapshot(contract_datasets(end, **changes), "1Week", as_of=end, actions=NONE)
     assert caught.value.code == "mixed_sources"
+
+
+@pytest.mark.parametrize("adjustment,adjusted,rows,code", [
+    ("raw", None, [("forward_split", "2023-06-07", 10.)], "unadjusted_action"),
+    ("raw", None, [("spin_off", "2023-06-07", None)], "unadjusted_action"),
+    ("split_asof", "2024-03-16", [], "adjusted_after_as_of"),
+    ("split", None, [], "adjusted_after_as_of"),  # adjusted by the provider when downloaded
+    ("raw", None, [("cash_dividend", "2023-06-07", None)], None),
+    ("raw", None, [("forward_split", "2024-06-07", 10.)], None),
+])
+def test_dataset_snapshot_refuses_prices_nobody_saw(adjustment, adjusted, rows, code):
+    end, download = at("2024-03-15 21:00"), at("2024-07-01 12:00")
+    meta = {"adjustment": adjustment, "ingested_at": download, "adjustment_asof": adjusted and at(adjusted)}
+    datasets = contract_datasets(end, **dict.fromkeys(("1Hour", "4Hour", "1Day", "1Week"), meta))
+    if code is None:
+        assert dataset_snapshot(datasets, "1Week", as_of=end, actions=actions(*rows))["price_adjustments"] == []
+        return
+    with pytest.raises(SnapshotError) as caught:
+        dataset_snapshot(datasets, "1Week", as_of=end, actions=actions(*rows))
+    assert caught.value.code == code
+
+
+def test_dataset_snapshot_lists_the_split_already_in_the_prices():
+    end = at("2024-03-15 21:00")
+    meta = {"adjustment": "split_asof", "adjustment_asof": end}
+    datasets = contract_datasets(end, **dict.fromkeys(("1Hour", "4Hour", "1Day", "1Week"), meta))
+    table = actions(("cash_dividend", "2023-05-01", None), ("forward_split", "2023-06-07", 10.))
+    snapshot = dataset_snapshot(datasets, "1Week", as_of=end, actions=table)
+    assert snapshot["context"]["adjustment_as_of"] == int(end.timestamp())
+    assert snapshot["price_adjustments"] == [
+        {"type": "forward_split", "known_at": int(at("2023-06-07").timestamp()), "split_ratio": 10.}]
 
 
 def test_dataset_snapshot_never_answers_beyond_the_download():
     end = at("2024-03-15 21:00")
     with pytest.raises(SnapshotError) as caught:
-        dataset_snapshot(contract_datasets(end), "1Week", as_of=end + pd.Timedelta(seconds=1))
+        dataset_snapshot(contract_datasets(end), "1Week", as_of=end + pd.Timedelta(seconds=1), actions=NONE)
     assert caught.value.code == "as_of_out_of_range"
 
 
@@ -194,6 +236,38 @@ def test_filtering_equals_recomputing_with_the_bar_contract(timeframe, when):
                 for tf in ("4Hour", "1Day", "1Week")}
     stamp = at(when)
     instant = int(stamp.timestamp())
-    full = dataset_snapshot(datasets, timeframe, as_of=end.tz_convert("UTC"))
-    past = known_by(dataset_snapshot(datasets, timeframe, as_of=stamp), instant)
+    full = dataset_snapshot(datasets, timeframe, as_of=end.tz_convert("UTC"), actions=NONE)
+    past = known_by(dataset_snapshot(datasets, timeframe, as_of=stamp, actions=NONE), instant)
     assert past["bars"]["close"] and known_by(full, instant) == past
+
+
+def test_a_later_split_never_reaches_an_earlier_snapshot():
+    """The audit's case (#8, C7) over the real tables of #11 and #12."""
+    contract = pytest.importorskip("src.data.bar_contract")
+    corporate = pytest.importorskip("src.data.corporate_actions")
+    from src.data import market_calendar as calendar
+
+    start, end, ex_date = pd.Timestamp("2023-01-03", tz=NY), pd.Timestamp("2024-08-10", tz=NY), pd.Timestamp("2024-06-10").date()
+    days = calendar.sessions(start.date(), end.date())
+    close = np.array([(800 if d < ex_date else 80)*(1 + .02*np.sin(i)) for i, d in enumerate(days)])
+    index = pd.MultiIndex.from_product([["TEST"], pd.DatetimeIndex([pd.Timestamp(d, tz=NY) for d in days]).tz_convert("UTC")],
+                                       names=["symbol", "timestamp"])
+    raw = contract.build_dataset(
+        pd.DataFrame({"open": close, "high": close*1.01, "low": close*.99, "close": close, "volume": 1000.}, index=index),
+        symbol="TEST", start=start, end=end, timeframe="1Day", feed="sip", adjustment="raw", ingested_at=end.tz_convert("UTC"))
+    table = corporate.normalize_actions({"forward_splits": [{"symbol": "TEST", "ex_date": str(ex_date), "new_rate": 10,
+                                                             "old_rate": 1}]}, end.tz_convert("UTC"))
+    before, after = at("2024-06-03 21:00"), at("2024-07-01 21:00")
+
+    def ask(dataset, as_of):
+        return dataset_snapshot({"1Day": dataset}, "1Day", as_of=as_of, actions=table)
+
+    for dataset, as_of, code in ((raw, after, "unadjusted_action"),
+                                 (corporate.adjust_as_of(raw, table, after), before, "adjusted_after_as_of")):
+        with pytest.raises(SnapshotError) as caught:
+            ask(dataset, as_of)
+        assert caught.value.code == code
+    assert ask(raw, before)["bars"]["close"][-1] > 700
+    assert ask(corporate.adjust_as_of(raw, table, before), before)["bars"]["close"][-1] > 700
+    adjusted = ask(corporate.adjust_as_of(raw, table, after), after)
+    assert max(adjusted["bars"]["close"]) < 90 and adjusted["price_adjustments"][0]["split_ratio"] == 10

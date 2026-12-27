@@ -1,5 +1,5 @@
 /** Snapshot contract types and client. Field reference: docs/VIEWER_CONTRACT.md. */
-export const SCHEMA_VERSION = "quant.viewer.snapshot/0.1.0";
+export const SCHEMA_VERSION = "quant.viewer.snapshot/0.2.0";
 
 export type Status = "observed" | "descriptive" | "experimental" | "validated" | "not_evaluable";
 export type Value = number | string | boolean | null;
@@ -18,11 +18,16 @@ export interface Bars {
   open: number[]; high: number[]; low: number[]; close: number[]; volume: number[];
 }
 export interface ModelStatus { name: string; role: string; warning: string | null; validated_for: string[]; stable_for_current_use: boolean }
+export interface PriceAdjustment { type: string; known_at: number; split_ratio: number | null }
 export interface Snapshot {
   schema_version: string; snapshot_id: string; content_hash: string;
   context: { ticker: string; timeframe: string; session: string; feed: string; adjustment: string; as_of: number; source: string;
-    currency: string; is_synthetic: boolean; calendar: string; availability_basis: string; data_version: string };
+    currency: string; is_synthetic: boolean; calendar: string; availability_basis: string; data_version: string;
+    /** Latest instant whose corporate actions rescaled the prices; null when they are as traded. */
+    adjustment_as_of: number | null };
   data_status: { state: "synthetic" | "current" | "stale" | "empty"; last_available_at: number; complete_bars: number; partial_bars_excluded: number };
+  /** Actions already folded into every earlier price. */
+  price_adjustments: PriceAdjustment[];
   bars: Bars; series: Record<string, Series>; swings: Swing[]; patterns: Pattern[]; models: Record<string, ModelStatus>; warnings: string[];
 }
 export interface Request { ticker: string; timeframe: string; feed: string; asOf?: string }

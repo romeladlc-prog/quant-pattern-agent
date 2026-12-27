@@ -24,6 +24,7 @@ from src.structure.trend_structure import classify_swings
 from . import fixtures
 from .contract import SCHEMA_VERSION, TIMEFRAMES, validate_snapshot
 
+NY = "America/New_York"
 MIN_BARS = 60
 # Longest normal wait for a new bar: a holiday weekend, and for weekly bars one more week.
 STALE_AFTER = {"1Day": pd.Timedelta(days=4), "1Week": pd.Timedelta(days=11)}
@@ -136,7 +137,8 @@ def _digest(payload) -> str:
 
 def build_snapshot(ticker: str, timeframe: str, source: pd.DataFrame, *, as_of: pd.Timestamp,
                    benchmark: pd.DataFrame | None,
-                   context_bars: dict[str, pd.DataFrame], context: dict) -> dict:
+                   context_bars: dict[str, pd.DataFrame], context: dict,
+                   price_adjustments: list[dict] = ()) -> dict:
     """``source`` and the other frames must already be limited to ``as_of``.
 
     ``source`` needs an ``available_at`` column: it is read, never derived here.
@@ -170,6 +172,7 @@ def build_snapshot(ticker: str, timeframe: str, source: pd.DataFrame, *, as_of: 
                         "last_available_at": known[-1], "complete_bars": len(bars),
                         "partial_bars_excluded": len(source)-len(bars)},
         "bars": {"open_time": opened, "close_time": _epoch(closes), "available_at": known, **columns},
+        "price_adjustments": list(price_adjustments),
         "series": series,
         "swings": [{"open_time": opened[s.bar_index], "known_at": known[s.confirmation_index],
                     "kind": s.type, "price": float(s.price_level), "label": clean(s.structure_label)}
@@ -200,40 +203,82 @@ def synthetic_snapshot(ticker: str, timeframe: str, as_of: pd.Timestamp | None =
         benchmark=inputs.benchmark.get(timeframe), context_bars=others,
         context={"session": "regular", "feed": "synthetic", "adjustment": "none", "source": "fixture",
                  "currency": "USD", "is_synthetic": True, "calendar": "weekdays_no_holidays",
-                 "availability_basis": "reconstructed", "data_version": fixtures.VERSION})
+                 "availability_basis": "reconstructed", "data_version": fixtures.VERSION, "adjustment_as_of": None})
+
+
+def _rescaled_by(adjustment: str) -> set[str]:
+    """Action types whose effect ``adjustment`` already removed from past prices."""
+    splits = {"forward_split", "reverse_split"} if adjustment in ("split", "all", "split_asof", "split_dividend_asof") else set()
+    return splits | ({"cash_dividend"} if adjustment in ("dividend", "all", "split_dividend_asof") else set())
+
+
+def _actions_inside(dataset, bars: pd.DataFrame, actions: pd.DataFrame, as_of: pd.Timestamp) -> pd.DataFrame:
+    """Actions that fall between the first and the last of ``bars`` or later, in effect at ``as_of``."""
+    if bars.empty:
+        return actions.iloc[:0]
+    first = bars.open_time.iloc[0].tz_convert(NY).date()
+    today = as_of.tz_convert(NY).date()
+    return actions.loc[actions.symbol.eq(dataset.meta.symbol) & (actions.known_at <= as_of)
+                       & actions.ex_date.map(lambda day: first < day <= today).astype(bool)]
 
 
 def dataset_snapshot(datasets: dict[str, object], timeframe: str, *, as_of: pd.Timestamp,
-                     benchmark: object | None = None) -> dict:
+                     actions: pd.DataFrame, benchmark: object | None = None) -> dict:
     """Snapshot of market data that follows the bar contract of #11.
 
     ``datasets`` maps each timeframe to a ``BarDataset`` (``bars`` and ``meta``).
-    Bars not available at ``as_of`` never reach the engine.
+    Bars not available at ``as_of`` never reach the engine. ``actions`` is the table
+    of ``src.data.corporate_actions`` for the asset and the benchmark; it is required,
+    and may be empty, because without it an unadjusted split looks like a crash.
     """
     chosen = datasets[timeframe]
     meta = chosen.meta
-    series = ("symbol", "session", "feed", "adjustment", "source", "currency")
+    series = ("symbol", "session", "feed", "adjustment", "adjustment_asof", "source", "currency")
     for tf, other in datasets.items():
         if other.meta.timeframe != tf or any(getattr(other.meta, k) != getattr(meta, k) for k in series):
-            raise SnapshotError("mixed_sources", f"La serie {tf} no comparte origen con {timeframe}.", 422)
+            raise SnapshotError("mixed_sources", f"La serie {tf} no comparte origen o ajuste con {timeframe}.", 422)
     if benchmark is not None and any(getattr(benchmark.meta, k) != getattr(meta, k)
                                      for k in ("timeframe", *series[1:])):
-        raise SnapshotError("mixed_sources", "La referencia no comparte origen con el activo.", 422)
-    if as_of > meta.ingested_at:
-        raise SnapshotError("as_of_out_of_range", f"Los datos se descargaron el {meta.ingested_at.isoformat()}.", 422)
+        raise SnapshotError("mixed_sources", "La referencia no comparte origen o ajuste con el activo.", 422)
 
     def known(dataset) -> pd.DataFrame:
         bars = dataset.bars
         return bars.loc[bars.is_complete & (bars.available_at <= as_of)].reset_index(drop=True)
 
+    rescaled = _rescaled_by(meta.adjustment)
+    adjusted = None
+    for dataset in [*datasets.values(), *([] if benchmark is None else [benchmark])]:
+        if as_of > dataset.meta.ingested_at:
+            raise SnapshotError("as_of_out_of_range", f"Los datos se descargaron el {dataset.meta.ingested_at.isoformat()}.", 422)
+        if rescaled:
+            # A provider adjusts with everything it knows when it answers.
+            adjusted = dataset.meta.adjustment_asof or dataset.meta.ingested_at
+            if adjusted > as_of:
+                raise SnapshotError("adjusted_after_as_of", f"Los precios de {dataset.meta.symbol} incluyen ajustes conocidos hasta "
+                                    f"{adjusted.isoformat()}, después de la fecha pedida.", 422)
+        bars = known(dataset)
+        inside = _actions_inside(dataset, bars, actions, as_of)
+        # Only a jump between two bars breaks a series; dividends stay as the market traded them.
+        last = bars.open_time.iloc[-1].tz_convert(NY).date() if len(bars) else None
+        breaks = inside.loc[~inside.type.isin(rescaled | {"cash_dividend", "name_change"})]
+        breaks = breaks.loc[breaks.ex_date.map(lambda day: day <= last).astype(bool)]
+        if len(breaks):
+            listed = ", ".join(f"{a.type} {a.ex_date}" for a in breaks.itertuples())
+            raise SnapshotError("unadjusted_action", f"{dataset.meta.symbol} tiene precios sin ajustar por: {listed}.", 422)
+
     bars = chosen.bars
     # Incomplete bars stay in the source only so that the snapshot can count them as excluded.
     source = bars.loc[(bars.available_at <= as_of) | (~bars.is_complete & (bars.open_time <= as_of))]
     basis = "reconstructed" if (known(chosen).availability_basis == "reconstructed").any() else "observed"
+    applied = _actions_inside(chosen, known(chosen), actions, as_of).sort_values("known_at")
     return build_snapshot(
         meta.symbol, timeframe, source, as_of=as_of,
         benchmark=None if benchmark is None else known(benchmark),
         context_bars={tf: known(other) for tf, other in datasets.items() if tf != timeframe},
         context={"session": meta.session, "feed": meta.feed, "adjustment": meta.adjustment, "source": meta.source,
                  "currency": meta.currency, "is_synthetic": False, "calendar": meta.calendar,
-                 "availability_basis": basis, "data_version": meta.data_version})
+                 "availability_basis": basis, "data_version": meta.data_version,
+                 "adjustment_as_of": None if adjusted is None else int(adjusted.timestamp())},
+        price_adjustments=[{"type": a.type, "known_at": int(a.known_at.timestamp()),
+                            "split_ratio": None if pd.isna(a.split_ratio) else float(a.split_ratio)}
+                           for a in applied.loc[applied.type.isin(rescaled)].itertuples()])
