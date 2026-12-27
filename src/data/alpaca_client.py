@@ -27,7 +27,7 @@ SESSIONS = {"regular", "extended"}
 NY = "America/New_York"
 COLUMNS = ["timestamp", "open", "high", "low", "close", "volume"]
 WEEKLY_COLUMNS = COLUMNS + ["source_last_timestamp", "source_last_session_close", "is_complete"]
-DEFAULT_FEED = "iex"
+DEFAULT_FEED = "sip"
 ADJUSTMENTS = {item.value for item in Adjustment}
 # Basic plan (docs.alpaca.markets/us/docs/about-market-data-api): 200 historical calls
 # per minute and no SIP for the latest 15 minutes. Both keep a safety margin.
@@ -115,10 +115,11 @@ def _settings() -> tuple[str, str]:
 
 
 def data_feed(value: str | None = None) -> str:
-    """Single feed setting: explicit value, else ALPACA_DATA_FEED, else IEX.
+    """Single feed setting: explicit value, else ALPACA_DATA_FEED, else SIP.
 
-    IEX is the default because every Alpaca plan can query it; SIP is never
-    assumed. Pass an explicit value only for a deliberate feed comparison.
+    SIP is the default for historical data by the owner's decision of 2026-12-26: the
+    Basic plan serves it free except for the latest minutes, while IEX carries about
+    2-5% of the volume. A refused SIP request fails; it never falls back to IEX.
     """
     load_dotenv(Path(__file__).resolve().parents[2] / ".env")
     name = (value or os.getenv("ALPACA_DATA_FEED", "") or DEFAULT_FEED).strip().lower()
