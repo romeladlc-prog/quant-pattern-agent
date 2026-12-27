@@ -11,7 +11,7 @@ import numpy as np
 import pytest
 
 import adapters
-from adapters import ccp, neuro, pal, prototype, prototype_candidate, stock_pattern, zeta
+from adapters import ccp, cprl, neuro, pal, prototype, prototype_candidate, stock_pattern, zeta
 from evaluate import episodes, score
 from synth import TEMPLATES, Case, make_cases, shaped
 
@@ -107,3 +107,15 @@ def test_stock_pattern_incremental_pivots_match_plain_use():
     formed = df.index.get_indexer(pivots.index)+5
     for t in (60, 80, 100):
         assert mod.get_max_min(df.iloc[:t+1]).equals(pivots[formed <= t])
+
+
+@pytest.mark.skipif(not (adapters.EXT/"cprl/bridge").exists(), reason="bridge not built, see build_cprl.sh")
+def test_cprl_confirmed_matches_never_vanish():
+    found = 0
+    for case in CASES:
+        final = set(cprl(case.bars))
+        for cut in range(60, len(case.bars), 10):
+            part = set(cprl(case.bars.iloc[:cut].reset_index(drop=True)))
+            found += len(part)
+            assert part <= final
+    assert found

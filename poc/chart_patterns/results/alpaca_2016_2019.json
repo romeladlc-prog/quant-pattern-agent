@@ -1,0 +1,288 @@
+{
+ "assets": [
+  "AAPL",
+  "ADBE",
+  "AMD",
+  "AMZN",
+  "AVGO",
+  "BAC",
+  "COST",
+  "CSCO",
+  "CVX",
+  "DIA",
+  "GLD",
+  "GOOGL"
+ ],
+ "from": "2016-01-01",
+ "until": "2019-12-31",
+ "bars": 12072,
+ "slow_window_bars": 200,
+ "detectors": {
+  "neurotrader888": {
+   "figures": 310,
+   "per_1000_bars": 25.7,
+   "per_1000_bars_shuffled": 25.3,
+   "real_to_shuffled": 1.02,
+   "by_family_per_1000": {
+    "bear_flag": [
+     7.8,
+     8.5
+    ],
+    "bull_flag": [
+     16.2,
+     15.1
+    ],
+    "hs": [
+     0.7,
+     0.9
+    ],
+    "ihs": [
+     1.0,
+     0.8
+    ]
+   },
+   "vanishing_share": 0.0,
+   "early_dating_bars_median": 0.0,
+   "prefix_checks": 132,
+   "prefix_failures": 0,
+   "seconds_per_1000_bars": 0.34
+  },
+  "prototipo Quant (candidato)": {
+   "figures": 866,
+   "per_1000_bars": 71.7,
+   "per_1000_bars_shuffled": 74.6,
+   "real_to_shuffled": 0.96,
+   "by_family_per_1000": {
+    "bear_flag": [
+     1.2,
+     1.5
+    ],
+    "bull_flag": [
+     5.7,
+     4.2
+    ],
+    "double_bottom": [
+     6.3,
+     6.7
+    ],
+    "double_top": [
+     11.7,
+     10.4
+    ],
+    "hs": [
+     3.9,
+     4.4
+    ],
+    "ihs": [
+     3.2,
+     4.2
+    ],
+    "rectangle": [
+     1.0,
+     1.1
+    ],
+    "tri_asc": [
+     7.0,
+     7.8
+    ],
+    "tri_desc": [
+     5.1,
+     6.7
+    ],
+    "tri_sym": [
+     8.5,
+     9.4
+    ],
+    "wedge_fall": [
+     4.9,
+     6.7
+    ],
+    "wedge_rise": [
+     13.1,
+     11.7
+    ]
+   },
+   "vanishing_share": 0.0,
+   "early_dating_bars_median": 0.0,
+   "prefix_checks": 132,
+   "prefix_failures": 0,
+   "seconds_per_1000_bars": 0.58
+  },
+  "prototipo Quant (confirmado)": {
+   "figures": 622,
+   "per_1000_bars": 51.5,
+   "per_1000_bars_shuffled": 53.8,
+   "real_to_shuffled": 0.96,
+   "by_family_per_1000": {
+    "bear_flag": [
+     0.5,
+     0.8
+    ],
+    "bull_flag": [
+     4.4,
+     3.0
+    ],
+    "double_bottom": [
+     3.9,
+     3.2
+    ],
+    "double_top": [
+     3.3,
+     3.5
+    ],
+    "hs": [
+     1.2,
+     2.0
+    ],
+    "ihs": [
+     2.0,
+     2.4
+    ],
+    "rectangle": [
+     1.0,
+     1.0
+    ],
+    "tri_asc": [
+     6.3,
+     7.1
+    ],
+    "tri_desc": [
+     4.6,
+     6.1
+    ],
+    "tri_sym": [
+     7.9,
+     8.1
+    ],
+    "wedge_fall": [
+     4.7,
+     6.1
+    ],
+    "wedge_rise": [
+     11.7,
+     10.7
+    ]
+   },
+   "vanishing_share": 0.0,
+   "early_dating_bars_median": 0.0,
+   "prefix_checks": 132,
+   "prefix_failures": 0,
+   "seconds_per_1000_bars": 0.56
+  },
+  "price-action-lib": {
+   "figures": 711,
+   "per_1000_bars": 296.2,
+   "per_1000_bars_shuffled": 277.5,
+   "real_to_shuffled": 1.07,
+   "by_family_per_1000": {
+    "bear_flag": [
+     0.4,
+     0.0
+    ],
+    "bull_flag": [
+     0.0,
+     0.8
+    ],
+    "hs": [
+     7.5,
+     7.9
+    ],
+    "ihs": [
+     9.6,
+     6.2
+    ],
+    "rectangle": [
+     130.0,
+     129.6
+    ],
+    "tri_asc": [
+     7.9,
+     8.3
+    ],
+    "tri_desc": [
+     2.9,
+     6.7
+    ],
+    "tri_sym": [
+     44.6,
+     34.6
+    ],
+    "wedge_fall": [
+     35.0,
+     29.2
+    ],
+    "wedge_rise": [
+     58.3,
+     54.2
+    ]
+   },
+   "vanishing_share": 0.235,
+   "early_dating_bars_median": 1.0,
+   "prefix_checks": 0,
+   "prefix_failures": 0,
+   "seconds_per_1000_bars": 29.43
+  },
+  "crypto-chart-patterns": {
+   "figures": 269,
+   "per_1000_bars": 112.1,
+   "per_1000_bars_shuffled": 101.7,
+   "real_to_shuffled": 1.1,
+   "by_family_per_1000": {
+    "bear_flag": [
+     1.2,
+     0.4
+    ],
+    "bull_flag": [
+     0.4,
+     0.8
+    ],
+    "double_bottom": [
+     6.2,
+     5.4
+    ],
+    "double_top": [
+     8.8,
+     10.0
+    ],
+    "hs": [
+     5.0,
+     5.0
+    ],
+    "ihs": [
+     5.4,
+     3.3
+    ],
+    "tri_asc": [
+     5.4,
+     6.2
+    ],
+    "tri_desc": [
+     4.6,
+     4.2
+    ],
+    "tri_sym": [
+     0.4,
+     1.2
+    ],
+    "wedge_fall": [
+     30.8,
+     24.6
+    ],
+    "wedge_rise": [
+     43.8,
+     40.4
+    ]
+   },
+   "vanishing_share": 0.006,
+   "early_dating_bars_median": 7.0,
+   "prefix_checks": 0,
+   "prefix_failures": 0,
+   "seconds_per_1000_bars": 16.42
+  }
+ },
+ "head_shoulders_agreement": {
+  "neurotrader888": 20,
+  "prototype": 39,
+  "shared": 1
+ }
+}

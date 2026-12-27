@@ -21,5 +21,5 @@
     "harmlab": ["karidasd/Harmonic-Trading-Lab", "0769884d75c5e4bd47ed8c82e270f6600b40eeae"],
     "patternpy": ["keithorange/PatternPy", "2b1f29b17986acafffeb32c83e772417d540c100"]
   },
-  "needed_by_poc": ["neuro-ta", "pal", "ccp", "zeta", "tps", "stock-pattern", "pytrendline", "trendln"]
+  "needed_by_poc": ["cprl", "neuro-ta", "pal", "ccp", "zeta", "tps", "stock-pattern", "pytrendline", "trendln"]
 }

@@ -13,7 +13,9 @@ import io
 import os
 from pathlib import Path
 import signal
+import subprocess
 import sys
+import tempfile
 import types
 import warnings
 
@@ -82,6 +84,19 @@ def pal(bars, slow=True):
                 known = where[r[b]]+1 if fam == "rectangle" else None
             out.append((fam, where[r[a]], where[r[b]], known))
     return out
+
+
+# --- sroehling/ChartPatternRecognitionLib (MIT, C++): see build_cprl.sh -------
+def cprl(bars, slow=True):
+    """Only matches with a breakout or breakdown: the library also redraws the
+    unfinished ones on the last bar, so those change with every new bar."""
+    day = bars.timestamp.dt.tz_localize(None).to_numpy().astype("datetime64[D]").astype(int)
+    with tempfile.NamedTemporaryFile("w", suffix=".csv") as f:
+        bars[["open", "high", "low", "close"]].set_axis(day).to_csv(f, header=False)
+        f.flush()
+        text = subprocess.run([str(EXT/"cprl/bridge"), f.name], check=True, capture_output=True, text=True).stdout
+    rows = (line.split(",") for line in text.splitlines())
+    return [(fam, int(a), int(b), None) for fam, a, b, confirmed in rows if confirmed == "1"]
 
 
 # --- tysoncung/crypto-chart-patterns (MIT) -----------------------------------
@@ -212,12 +227,14 @@ def prototype_candidate(bars):
 
 
 DETECTORS = {"neurotrader888": neuro, "price-action-lib": pal, "crypto-chart-patterns": ccp,
-             "chart_patterns (zeta)": zeta, "TradingPatternScanner": tps, "stock-pattern": stock_pattern,
+             "ChartPatternRecognitionLib": cprl, "chart_patterns (zeta)": zeta, "TradingPatternScanner": tps, "stock-pattern": stock_pattern,
              "prototipo Quant (candidato)": prototype_candidate, "prototipo Quant (confirmado)": prototype}
-REPLAY = {"price-action-lib", "crypto-chart-patterns"}   # availability needs prefix replay
+REPLAY = {"price-action-lib", "crypto-chart-patterns", "ChartPatternRecognitionLib"}   # availability needs prefix replay
 POINT = {"TradingPatternScanner"}                       # labels single bars, not figures
 FAMILIES = {"neurotrader888": {"hs", "ihs", "bull_flag", "bear_flag"},
             "chart_patterns (zeta)": {"hs", "ihs", "double_top", "double_bottom", "tri_asc", "tri_desc", "tri_sym"},
+            "ChartPatternRecognitionLib": {"double_bottom", "tri_asc", "tri_desc", "tri_sym", "wedge_rise",
+                                           "wedge_fall", "rectangle"},
             "TradingPatternScanner": {"hs", "ihs", "tri_asc", "tri_desc"},
             "stock-pattern": {"hs", "ihs", "double_top", "double_bottom", "tri_asc", "tri_desc", "tri_sym",
                               "bull_flag", "bear_flag"}}

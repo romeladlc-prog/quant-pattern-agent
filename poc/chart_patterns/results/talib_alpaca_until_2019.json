@@ -1,0 +1,87 @@
+{
+ "talib": "0.8.4",
+ "functions": 61,
+ "series": 34,
+ "bars": 34204,
+ "canonical_examples_detected": "11/11",
+ "canonical_missed": [],
+ "ms_per_1000_bars_all_61": 9.32,
+ "prefix_checks": 57828,
+ "prefix_failures": [],
+ "scale_failures": [],
+ "share_of_bars_with_label": 0.796,
+ "never_seen": [
+  "CDL3STARSINSOUTH",
+  "CDLCONCEALBABYSWALL",
+  "CDLIDENTICAL3CROWS",
+  "CDLKICKING",
+  "CDLKICKINGBYLENGTH"
+ ],
+ "per_1000_bars": {
+  "CDLSPINNINGTOP": 217.7,
+  "CDLLONGLINE": 192.6,
+  "CDLBELTHOLD": 152.6,
+  "CDLDOJI": 141.8,
+  "CDLLONGLEGGEDDOJI": 141.8,
+  "CDLCLOSINGMARUBOZU": 135.4,
+  "CDLHIGHWAVE": 128.7,
+  "CDLSHORTLINE": 127.1,
+  "CDLHIKKAKE": 116.2,
+  "CDLRICKSHAWMAN": 106.0,
+  "CDLHARAMI": 78.0,
+  "CDLENGULFING": 75.8
+ },
+ "overlap_with_price_action_lib": {
+  "CDLENGULFING": {
+   "talib": 484,
+   "price_action_lib": 107,
+   "jaccard": 0.22
+  },
+  "CDLHAMMER": {
+   "talib": 118,
+   "price_action_lib": 12,
+   "jaccard": 0.03
+  },
+  "CDLSHOOTINGSTAR": {
+   "talib": 108,
+   "price_action_lib": 27,
+   "jaccard": 0.13
+  },
+  "CDLMORNINGSTAR": {
+   "talib": 31,
+   "price_action_lib": 12,
+   "jaccard": 0.13
+  },
+  "CDLEVENINGSTAR": {
+   "talib": 32,
+   "price_action_lib": 12,
+   "jaccard": 0.19
+  },
+  "CDLPIERCING": {
+   "talib": 26,
+   "price_action_lib": 8,
+   "jaccard": 0.21
+  },
+  "CDLDARKCLOUDCOVER": {
+   "talib": 25,
+   "price_action_lib": 18,
+   "jaccard": 0.34
+  },
+  "CDLDOJI": {
+   "talib": 856,
+   "price_action_lib": 652,
+   "jaccard": 0.68
+  },
+  "CDLHARAMI": {
+   "talib": 475,
+   "price_action_lib": 344,
+   "jaccard": 0.49
+  },
+  "CDL3WHITESOLDIERS": {
+   "talib": 1,
+   "price_action_lib": 8,
+   "jaccard": 0.0
+  }
+ },
+ "price_action_lib_ms_per_1000_bars_10_patterns": 33.7
+}
