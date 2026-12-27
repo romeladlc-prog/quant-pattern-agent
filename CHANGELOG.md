@@ -1,6 +1,6 @@
 # Changelog
 
-## 2026-12-27 — V2: pronósticos futuros y particiones causales (#14, #16; sin resultados reales)
+## 2026-12-27 — V2: pronósticos futuros y particiones causales (#14, #16)
 
 - `validate_forecasts.py` y `src/validation/forecast_*.py`: varianza y retorno futuros a 1, 5, 10 y 20 barras, referencias simples, QLIKE y comparación pareada por fecha con corrección de Holm.
 - `decision_snapshots.py`, `data_freeze.py` y `window_preprocessor.py`: snapshots al detectar y confirmar, etiquetas maduras, manifiesto de folds y datos congelados. Adaptan partes de TalyxTerminal (Apache-2.0).

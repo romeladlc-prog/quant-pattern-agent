@@ -1,6 +1,6 @@
 # Validación de pronósticos y particiones temporales (#14 y #16)
 
-**Estado:** código probado con series sintéticas. No hay resultados con datos reales, no cambia ningún `model_status` y no cierra AC-04 ni AC-06. Los umbrales son candidatos: falta ratificarlos y una revisión independiente.
+**Estado:** los pronósticos y los regímenes tienen una primera ejecución real con precios ajustados por split. Las particiones de #16 solo están probadas con series sintéticas. No cambia ningún `model_status` y no cierra AC-04 ni AC-06. Los umbrales son candidatos: falta ratificarlos y una revisión independiente.
 
 ## 1. Pronósticos (#14)
 
@@ -53,6 +53,22 @@ Un pronóstico vacío iguala el MAE de GARCH. Además, en 4.1 las familias ARCH 
 - `--evaluation-end 2026-09-18`, el final de la muestra de 4.1. Las etiquetas posteriores quedan sin abrir para una prueba futura.
 - Se informa el resultado sea cual sea. No se cambian parámetros después de verlo.
 
+### Resultado de la primera ejecución real (27/12/2026)
+
+ARM, NVDA, AMD, AVGO y QQQ, 1Day, 101 fechas de decisión, etiquetas hasta el 2026-09-16. Una sola ejecución por feed. Protocolos `9a1f0dd64605` (IEX) y `b94a549a7f1b` (SIP). Las conclusiones coinciden en ambos feeds.
+
+| Pregunta | Respuesta |
+|---|---|
+| ¿Algún modelo de volatilidad supera a la persistencia? | No de forma concluyente. GARCH, GJR-GARCH y EWMA tienen menor QLIKE medio en todos los horizontes, pero el menor p de Holm es 0.29. |
+| ¿GARCH supera a EWMA? | No de forma concluyente (menor p de Holm entre todos los modelos: 0.18). |
+| ¿Algún modelo de retorno supera a predecir cero? | No. El p de Holm es 1 en todos. |
+| ¿Horizonte de 20 barras? | Muestra insuficiente: 23 a 25 fechas independientes. |
+| ¿Se repite el problema de RV20(t+1)? | Sí. Predecir cero para lo desconocido da MAE 0.00415; GARCH, 0.00454 (IEX). |
+
+"Sin diferencia clara" no demuestra que los modelos sean iguales: con 101 fechas y 24 comparaciones por familia, la prueba solo detecta diferencias grandes.
+
+**EGARCH no es utilizable así.** Falla en 24 filas por feed y a veces da varianzas absurdas, incluso a una barra. A más de una barra hay además un defecto del evaluador: con errores t de Student la varianza esperada de EGARCH no es finita (Nelson, 1991), y promediar simulaciones no la estima. No se corrige sobre este resultado: queda para el protocolo AC-06/2. Afecta poco al resto, porque solo quita 6 celdas comunes por horizonte y añade 4 comparaciones a la familia de Holm.
+
 ### Ejecución
 
 ```powershell
@@ -93,6 +109,6 @@ Origen: [TalyxTerminal](https://github.com/TalyxTerminal/TalyxTerminal) en `d249
 
 ## 4. Pendiente
 
-1. Ejecutar con datos reales y ajuste corporativo definido (#10–#13).
+1. Protocolo AC-06/2: quitar EGARCH a más de una barra o usar errores normales, y ampliar activos e historia para ganar potencia. SIP llega hasta 2016. Fijarlo antes de ejecutar.
 2. Ratificar umbrales, λ, paso, horizontes y familia de Holm.
 3. Revisión científica independiente. El autor no aprueba este trabajo.
