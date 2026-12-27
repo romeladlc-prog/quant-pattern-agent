@@ -4,14 +4,14 @@ Prueba aislada con datos sintéticos. No usa datos de mercado, no publica predic
 
 ## Decisión propuesta
 
-**No adoptar Qlib. Usar scikit-learn y MLflow directo.** Qlib da las mismas predicciones, pero exige más código y más dependencias, y dos de sus piezas no cumplen el contrato temporal de Quant. La decisión queda sujeta a revisión independiente.
+**No adoptar Qlib. Usar scikit-learn y MLflow directo.** Qlib da las mismas predicciones, pero exige más código y más dependencias, sin ventaja medida. Esto se comprobó solo con Ridge. Además, sus ventanas y su generador de periodos no tienen en cuenta cuándo maduró de verdad cada etiqueta.
 
 | Componente de Qlib | Resultado | Decisión |
 |---|---|---|
 | `LinearModel` (Ridge) | Llama a `sklearn.linear_model.Ridge`. Diferencia máxima con scikit-learn: 2e-17. | No adoptar: no añade nada. |
 | `StaticDataLoader`, `DatasetH` | Funcionan sin proveedor de datos. Con ventanas `[inicio, fin]` entrenan con etiquetas que aún no habían madurado si alguna llega tarde. Con filas explícitas son correctos, pero hace falta un adaptador. | No adoptar. |
 | `ZScoreNorm` | Se ajusta por ventana e incluye filas purgadas. Hizo falta una subclase. | No adoptar: `StandardScaler` basta. |
-| `RollingGen` | `trunc_days` separa entrenamiento y validación del bloque de prueba, pero no separa entrenamiento de validación. Trabaja con días fijos, no con la disponibilidad real de la etiqueta. | Rechazado. Se usa `purged_splits` (#28). |
+| `RollingGen` | Con etiquetas a tiempo, `trunc_days` protege el bloque de prueba. Si entrenamiento y validación son contiguos en la plantilla, no los separa: incumplen las 7 tareas. Un hueco de 6 sesiones en la plantilla lo corrige y se conserva al desplazar. Ni el hueco ni `trunc_days` cubren etiquetas que maduran tarde. | No adoptar. Se usa `purged_splits` (#28). |
 | `MLflowRecorder` | Guarda y recupera bien. Copia siempre `git diff` del directorio de trabajo dentro de cada ejecución, sin opción para evitarlo, y guarda las predicciones en pickle. | No adoptar: `tracking.py` usa MLflow directo. |
 | Carga restringida de pickle | Rechaza un artefacto ejecutable sin ejecutarlo. | Buena idea. Quant la evita guardando Parquet y JSON. |
 

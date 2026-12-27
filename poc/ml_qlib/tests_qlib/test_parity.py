@@ -58,23 +58,52 @@ def test_ic_matches_qlib(clean):
     assert ours["rank_ic"] == pytest.approx(rank_ic.mean(), abs=TOLERANCE)
 
 
-def test_rolling_gen_does_not_purge_train_against_validation(qlib_session, clean):
-    s = clean.sessions
-    # Upstream asserts if a segment starts at the first session of the calendar, hence s[1].
+def rolling_blocks(sessions, rtype, gap):
+    """Positions of each RollingGen task whose template leaves `gap` sessions before validation."""
+    # Upstream asserts if a segment starts at the first session of the calendar, hence position 1.
     task = {"dataset": {"kwargs": {"segments": {
-        "train": (s[1], s[119]), "valid": (s[120], s[139]), "test": (s[140], s[279]),
+        "train": (sessions[1], sessions[119 - gap]),
+        "valid": (sessions[120], sessions[139]),
+        "test": (sessions[140], sessions[279]),
     }}}}
     # horizon + 1 is what qlib/contrib/rolling/base.py uses.
-    tasks = RollingGen(step=20, rtype=RollingGen.ROLL_SD, trunc_days=HORIZON + 1).generate(task)
+    tasks = RollingGen(step=20, rtype=rtype, trunc_days=HORIZON + 1).generate(task)
     assert len(tasks) == 7
+    blocks = []
     for generated in tasks:
         segments = generated["dataset"]["kwargs"]["segments"]
-        train, valid, test = (
-            tuple(range(s.get_loc(segments[k][0]), s.get_loc(segments[k][1]) + 1)) for k in ("train", "valid", "test")
-        )
-        assert clean.label_available_ms[valid[-1]] < clean.decisions_ms[test[0]]
+        blocks.append(TemporalSplit(*(
+            tuple(range(sessions.get_loc(segments[k][0]), sessions.get_loc(segments[k][1]) + 1))
+            for k in ("train", "valid", "test")
+        )))
+    return blocks
+
+
+ROLLING_TYPES = pytest.mark.parametrize("rtype", [RollingGen.ROLL_SD, RollingGen.ROLL_EX])
+
+
+@ROLLING_TYPES
+def test_rolling_gen_leaves_contiguous_train_and_validation_unpurged(qlib_session, clean, rtype):
+    for block in rolling_blocks(clean.sessions, rtype, gap=0):
+        # The leak stays between train and validation: the test block is protected by trunc_days.
+        assert clean.label_available_ms[block.validation[-1]] < clean.decisions_ms[block.test[0]]
         with pytest.raises(ValueError, match="not mature"):
-            assert_purged(clean, TemporalSplit(train, valid, test))
+            assert_purged(clean, block)
+
+
+@ROLLING_TYPES
+def test_rolling_gen_keeps_a_template_gap_that_purges_on_time_labels(qlib_session, clean, rtype):
+    for block in rolling_blocks(clean.sessions, rtype, gap=HORIZON + 1):
+        assert_purged(clean, block)
+
+
+@ROLLING_TYPES
+def test_template_gap_does_not_cover_late_labels(qlib_session, adverse, rtype):
+    block = rolling_blocks(adverse.sessions, rtype, gap=HORIZON + 1)[0]
+    with pytest.raises(ValueError, match="not mature"):
+        assert_purged(adverse, block)
+    # Here the training labels mature after the test block has started.
+    assert max(adverse.label_available_ms[i] for i in block.train) >= adverse.decisions_ms[block.test[0]]
 
 
 def test_recorder_stores_the_same_run_but_copies_uncommitted_code(qlib_session, clean):
