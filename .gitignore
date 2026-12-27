@@ -21,6 +21,10 @@ __pycache__/
 .ruff_cache/
 .coverage
 htmlcov/
+*.csv
+*.parquet
+mlruns/
+mlflow.db
 *.egg-info/
 .DS_Store
 Thumbs.db

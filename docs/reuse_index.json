@@ -6,7 +6,10 @@
       "commit": "6800518578528e28a1849773d079f7ae5406662a",
       "upstream_path": "frontend/src/shared/chart/drawingEngine.ts",
       "blob": "4145a0648eb2dec06d3d59a977260d80e190c20c",
-      "license": "MIT"
+      "license": "MIT",
+      "needed_by": [
+        "poc/visual/src/main.js"
+      ]
     },
     {
       "path": "poc/visual/src/vendor/replay.ts",
@@ -14,7 +17,10 @@
       "commit": "6800518578528e28a1849773d079f7ae5406662a",
       "upstream_path": "frontend/src/shared/chart/replay.ts",
       "blob": "356ceff1bbe8036da4edf5f27fe30d43b9959dbe",
-      "license": "MIT"
+      "license": "MIT",
+      "needed_by": [
+        "poc/visual/src/main.js"
+      ]
     },
     {
       "path": "poc/visual/licenses/OpenTerminalUI-MIT.txt",
@@ -22,7 +28,11 @@
       "commit": "6800518578528e28a1849773d079f7ae5406662a",
       "upstream_path": "LICENSE",
       "blob": "d1e9b179f5d37d12673c07dada15a6d851e8b544",
-      "license": "MIT"
+      "license": "MIT",
+      "needed_by": [
+        "poc/visual/src/vendor/drawingEngine.ts",
+        "poc/visual/src/vendor/replay.ts"
+      ]
     },
     {
       "path": "third_party/TalyxTerminal/LICENSE",
@@ -30,7 +40,12 @@
       "commit": "d24906dfe47a4798a931ce7824e06b8b2844c7d5",
       "upstream_path": "LICENSE",
       "blob": "75b52484ea471f882c29e02693b4f02dba175b5e",
-      "license": "Apache-2.0"
+      "license": "Apache-2.0",
+      "needed_by": [
+        "src/data/corporate_actions.py",
+        "src/validation/data_freeze.py",
+        "src/validation/window_preprocessor.py"
+      ]
     },
     {
       "path": "third_party/TalyxTerminal/NOTICE",
@@ -38,7 +53,12 @@
       "commit": "d24906dfe47a4798a931ce7824e06b8b2844c7d5",
       "upstream_path": "NOTICE",
       "blob": "b09d4aee8d4a9407a2a758044d9a600473e9877e",
-      "license": "Apache-2.0"
+      "license": "Apache-2.0",
+      "needed_by": [
+        "src/data/corporate_actions.py",
+        "src/validation/data_freeze.py",
+        "src/validation/window_preprocessor.py"
+      ]
     },
     {
       "path": "poc/ml_qlib/licenses/Qlib-MIT.txt",
@@ -46,7 +66,10 @@
       "commit": "8a165037314818e6d6b93dc165841e5582063a74",
       "upstream_path": "LICENSE",
       "blob": "9e841e7a26e4eb057b24511e7b92d42b257a80e5",
-      "license": "MIT"
+      "license": "MIT",
+      "needed_by": [
+        "poc/ml_qlib/tests_qlib/test_upstream_adapted.py"
+      ]
     }
   ]
 }

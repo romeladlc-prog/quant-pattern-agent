@@ -31,7 +31,7 @@ Comandos: `python -m pytest -q` y `python validate_patterns.py --synthetic`.
 
 **Fallo encontrado al combinar #29 y #33, ya corregido.** La unión entre timeframes fallaba si las fechas venían en resoluciones distintas (nanosegundos y microsegundos), algo que pandas 3 permite. Ninguna de las dos ramas lo mostraba por separado. #29 lo corrige en `246ebbc` con una prueba. La sintética 4/4 de la última fila se midió con esa misma corrección en `evidence.py`, antes de fusionar los últimos commits de #29 y #33.
 
-Falta una prueba que ninguna rama puede tener por separado: un timeframe de contexto vacío (#4) con barras que traen `available_at` (#29). Debe añadirse al integrar.
+Al integrar hay que añadir una prueba que ninguna rama puede tener por separado: un timeframe de contexto vacío (#4) con barras que traen `available_at` (#29). La auditoría comprobó ese caso a mano y funciona.
 
 ## Componentes y pruebas
 
@@ -49,6 +49,5 @@ Sin prueba que los importe directamente: `context/breadth.py`, `context/market_c
 
 ## Pendiente de #9
 
-- Benchmark de CPU, memoria y disco con 5 activos reales, y después con 30 a 50.
-- Medición en el equipo Windows de Romel.
-- Revisión independiente.
+- Repetir la combinación cuando #29, #31 y #33 cierren los hallazgos de la auditoría. Las cifras de arriba corresponden solo a los SHA indicados.
+- Benchmark de CPU, memoria y disco con 5 activos reales en el equipo de Romel, y después con 30 a 50. Conviene esperar a C8: hoy `build_dataset` tarda unos 43 s por activo con tres años de 15Min.
