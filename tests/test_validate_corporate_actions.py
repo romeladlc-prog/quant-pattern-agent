@@ -75,3 +75,4 @@ def test_published_check_separates_the_list_from_the_adjusted_bars(monkeypatch):
     result = check.published_check("T", EX[0], 1.5)
     assert result["listed_row_over_published"] == 1
     assert result["implied_by_adjusted_bars_over_published"] == pytest.approx(2, abs=.02)
+    assert not result["matches_published"]

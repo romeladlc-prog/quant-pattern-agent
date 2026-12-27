@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-27 — V2: dividendos y cambios de ticker con datos reales (#12)
+
+- `validate_corporate_actions.py`: contrasta dividendos, splits y cambios de ticker con Alpaca. 208 de 210 ex-dates coinciden; en QQQ (2022-09-19) y SPY (2026-03-20) el error está en la serie ajustada de Alpaca.
+- `symbol_on` acepta `as_of` para empresas que ya no cotizan y cuyo ticker usa hoy otra empresa, como PARA.
+- `docs/DATA_SOURCES.md`: resultados y derechos de uso de los datos de Alpaca, leídos en sus contratos. Falta confirmar cuál rige para la cuenta del proyecto.
+
 ## 2026-12-27 — V2: pronósticos futuros y particiones causales (#14, #16)
 
 - `validate_forecasts.py` y `src/validation/forecast_*.py`: varianza y retorno futuros a 1, 5, 10 y 20 barras, referencias simples, QLIKE y comparación pareada por fecha con corrección de Holm.

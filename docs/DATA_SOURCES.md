@@ -48,6 +48,26 @@ Diferencias entre IEX y SIP en SPY, NVDA y AVGO (500 barras 1Day y 1.118 de 15Mi
 
 Los gaps diarios son casi los mismos en ambos feeds (NVDA: 438 en IEX y 442 en SIP). En estos tres activos, el exceso de gaps no se explica por IEX, sino que apunta al umbral del detector. Son activos muy líquidos: el resultado no se extiende a los demás sin medirlo.
 
+### Dividendos y cambios de ticker comprobados con datos reales (2026-12-26, hora de Lima)
+
+`validate_corporate_actions.py` en el commit `44c3a87`, con SIP diario del 2021-01-04 al 2026-09-18. El informe no contiene precios ni importes.
+
+**Dividendos.** Se compara, en cada ex-date, el salto de `adjust_as_of(dividends=True)` con el de la serie `all` de Alpaca, en KO, JPM, XOM, MSFT, COST, NVDA, AVGO, SPY y QQQ (210 ex-dates con dividendo o split). En 208 la diferencia queda dentro del redondeo al centavo. El dividendo especial de COST y los splits de NVDA y AVGO están incluidos. En las otras dos, la lista de dividendos de Alpaca coincide con el importe publicado y la que falla es su serie ajustada:
+
+| Ex-date | Lista de Alpaca / publicado | Serie ajustada de Alpaca / publicado | Causa |
+|---|---|---|---|
+| QQQ 2022-09-19 | 1,00 (dos filas iguales) | 2,00 | Descuenta el dividendo dos veces: 18 puntos básicos en todo el historial anterior |
+| SPY 2026-03-20 | 1,00 | 1,017 | Descuenta un 1,7 % de más: 0,5 puntos básicos; causa desconocida |
+
+Los importes publicados proceden de [stockanalysis.com](https://stockanalysis.com/etf/spy/dividend/) y [digrin.com](https://www.digrin.com/stocks/detail/QQQ/), no del emisor. Conclusión: usar RAW con `adjust_as_of`, no las series ajustadas del proveedor.
+
+**Cambios de ticker.** En FB→META, ANTM→ELV, VIAC→PARA y SQ→XYZ, la fecha listada, `symbol_on` y las barras coinciden. Dos advertencias:
+
+- **Tickers reutilizados.** PARA fue Paramount hasta agosto de 2025 y desde el 2026-08-07 es la antigua BNZI. Pedir PARA hoy devuelve el historial de BNZI, sin aviso. Para una empresa que ya no cotiza hay que fijar la misma fecha en `download_dataset(asof=...)` y en `symbol_on(as_of=...)`.
+- **`asof="-"`** devuelve lo que cotizó con ese ticker, sea de quien sea. En META hay barras de otro activo hasta el 2022-06-08, aunque su cambio a METV figura el 2022-01-31. No se ha identificado de quién son.
+
+Sin comprobar: distribuciones de ganancias de capital, escisiones, activos poco líquidos y cobertura general de deslistados.
+
 ### Derechos de uso de los datos de Alpaca (lectura del 2026-12-26, hora de Lima)
 
 Se leyó el texto completo de los tres contratos. No es asesoría legal.

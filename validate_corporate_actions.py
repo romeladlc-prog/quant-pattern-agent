@@ -30,6 +30,7 @@ REUSED = ("META", "METV", "FB", date(2021, 11, 15))  # ticker, its former owner 
 CENT = .01
 # Published amounts for the two ex-dates where Alpaca's adjusted bars and its own list differ.
 # https://stockanalysis.com/etf/spy/dividend/ and https://www.digrin.com/stocks/detail/QQQ/
+PUBLISHED_TOLERANCE = .01  # one close rounded to the cent explains up to this much of a 0.52 dividend
 PUBLISHED = {("SPY", date(2026, 3, 20)): 1.797, ("QQQ", date(2022, 9, 19)): .5186}
 
 
@@ -82,9 +83,10 @@ def published_check(symbol: str, ex_date: date, published: float) -> dict:
     implied = (1 - factor[before].median() / factor[~before].median()) * raw[before].iloc[-1]
     actions = download_actions([symbol], start, end)
     listed = actions.loc[actions.ex_date.eq(ex_date) & actions.type.eq("cash_dividend"), "cash"]
-    return {"symbol": symbol, "ex_date": str(ex_date), "rows_listed": len(listed),
-            "listed_row_over_published": round(float(listed.iloc[0] / published), 4),
-            "implied_by_adjusted_bars_over_published": round(float(implied / published), 4)}
+    ratios = {"listed_row_over_published": round(float(listed.iloc[0] / published), 4),
+              "implied_by_adjusted_bars_over_published": round(float(implied / published), 4)}
+    return {"symbol": symbol, "ex_date": str(ex_date), "rows_listed": len(listed), **ratios,
+            "matches_published": all(abs(value - 1) < PUBLISHED_TOLERANCE for value in ratios.values())}
 
 
 def dividend_check(symbol: str, start: date = START, end: date = LAST_DAY) -> dict:
@@ -159,7 +161,7 @@ def run() -> dict:
             result = {"status": "ok", **action()}
             if (result.get("ex_dates_outside_rounding") or
                     not all(result.get(key, True) for key in ("symbol_on_ok", "mapped_equals_old_ticker",
-                                                              "different_companies"))):
+                                                              "different_companies", "matches_published"))):
                 result["status"] = "differs"
         except Exception as error:
             result = {"status": "failed", "reason": getattr(error, "reason", type(error).__name__),
