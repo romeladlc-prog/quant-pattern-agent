@@ -2,6 +2,10 @@
 
 **Fijado y publicado antes de descargar los datos y de calcular ningún pronóstico.** Código: `validate_forecasts_extended.py`. Las reglas son candidatas: falta que Romel las ratifique. Si algo cambia después de ver resultados, será otro protocolo (AC-06/3) y se dirá.
 
+**Versión 2 (27/12/2026).** La auditoría pidió tres cambios (P1, P2 y P3, [#8](https://github.com/romeladlc-prog/quant-pattern-agent/issues/8#issuecomment-8108922824)) antes de calcular ningún pronóstico. Sustituye a la versión de `b632b2e`.
+
+**Datos.** La primera descarga excluyó XLE, TSLA y WMT por un fallo técnico: Alpaca corta la consulta conjunta de acciones corporativas en 1000 registros sin avisar y faltaban sus splits. El exportador consulta ahora activo por activo y la descarga se repite completa. No se calculó ningún pronóstico con la primera.
+
 ## Pregunta
 
 ¿Algún modelo pronostica la volatilidad mejor que una media exponencial simple (EWMA), o el retorno mejor que predecir cero, en fechas donde este proyecto aún no ha puntuado pronósticos?
@@ -16,15 +20,17 @@
 | Universo | 34 activos fijos: 8 ETF (SPY, QQQ, IWM, DIA, XLE, XLV, TLT, GLD) y 26 acciones de varios sectores |
 | Acciones | NVDA, AMD, AVGO, AAPL, MSFT, AMZN, META, GOOGL, TSLA, CSCO, INTC, TXN, QCOM, ORCL, ADBE, JPM, BAC, V, XOM, CVX, UNH, PG, KO, WMT, COST, HD |
 | Exclusión | Solo por datos: ajuste no soportado, salto diario mayor que 0.64 en logaritmo, o menos del 99 % de las sesiones de SPY. Se registra el motivo. |
+| Fechas comunes | Deben cubrir al menos el 99 % de las sesiones de SPY. Si no, se excluye el activo con más sesiones ausentes (en empate, el último de la lista) y se repite. |
 | Mínimo | 20 activos utilizables; con menos, no se ejecuta |
 
-ARM no entra: cotiza desde 2023. El universo son empresas grandes hoy, así que tiene **sesgo de supervivencia**: los resultados no valen para empresas que cayeron o desaparecieron.
+ARM no entra: cotiza desde 2023. El universo son empresas grandes hoy, así que tiene **sesgo de supervivencia**: los resultados no valen para empresas que cayeron o desaparecieron. Los retornos son de precio, sin dividendos, lo que afecta sobre todo a TLT y a la media histórica. Con hasta un 1 % de sesiones ausentes, algún retorno puede abarcar dos sesiones.
 
 ## Periodos
 
 - **Principal ("unseen"):** etiquetas que terminan antes del 2023-09-14. Aquí decide el estudio.
 - **Reciente ("recent"):** decisiones desde el 2023-09-14. Ya se puntuó con 5 de los activos en 4.1 y AC-06/1, así que solo sirve para comprobar que el signo se mantiene.
 - Una etiqueta que cruza la frontera no entra en ninguno.
+- **Sensibilidad:** el periodo principal se informa también sin febrero a junio de 2020. No decide nada.
 
 Los precios desde 2022 de parte de los activos ya se usaron para validar patrones. No se puntuaron pronósticos con ellos.
 
@@ -40,11 +46,14 @@ Ventana expansiva, primer entrenamiento de 504 retornos, una decisión cada 5 se
 
 - Se promedia entre activos por fecha y se prueba la serie de fechas (varianza por cosenos), con Holm dentro de cada familia y periodo.
 - **Nivel del 1 %**, no del 5 %: con pérdidas muy asimétricas la prueba nominal del 5 % rechaza entre el 7 % y el 8 %. Un p de Holm entre 0.01 y 0.05 se informa como indicio, no como resultado.
+- **Asimetría.** Se publica la de cada serie de diferencias. Si supera 3 en valor absoluto, un resultado significativo se lee como `skewed_indication` y no puede ser candidato.
+- **Error real.** En las simulaciones de la auditoría, la probabilidad de que una familia de 13 dé un falso resultado a favor del modelo llega a cerca del 3 %, no al 1 %. Además hay dos familias principales y Holm corrige dentro de cada una, así que el error conjunto es mayor.
+- El error cuadrático del retorno pesa más los activos volátiles.
 - Con menos de 30 fechas independientes el resultado es `insufficient_sample`.
 
-## Pronósticos de varianza inutilizables
+## Pronósticos inutilizables
 
-La regla es igual para todos los modelos. Un pronóstico no se usa si no es finito, es menor que el 1 % de la media o supera 10 veces el máximo de la varianza a h sesiones vista en el entrenamiento. Se sustituye por la media histórica y se cuenta como `fallback`. Un ajuste fallido también se sustituye, para que fallar no quite fechas difíciles de la comparación. La banda es ancha a propósito: un récord de volatilidad, como el de marzo de 2020, no es un error.
+La regla es igual para todos los modelos. Un pronóstico de varianza no se usa si no es finito, es menor que el 1 % de la media o supera 10 veces el máximo de la varianza a h sesiones vista en el entrenamiento. Se sustituye por la media histórica y se cuenta como `fallback`. Un ajuste fallido también se sustituye, para que fallar no quite fechas difíciles de la comparación. En retorno, un ajuste fallido predice cero, que es la referencia, y también cuenta como `fallback`. Se publica además cuántas veces se sustituye la referencia. La banda es ancha a propósito: un récord de volatilidad, como el de marzo de 2020, no es un error.
 
 EGARCH solo se evalúa a 1 sesión y con fórmula cerrada: a más plazo su varianza esperada puede ser infinita con errores t. HAR ya no usa su filtro propio de AC-06/1.
 
@@ -52,8 +61,8 @@ EGARCH solo se evalúa a 1 sesión y con fórmula cerrada: a más plazo su varia
 
 Debe cumplir las cuatro condiciones, para un mismo horizonte:
 
-1. Menor pérdida que la referencia en el periodo principal, con p de Holm menor que 0.01.
-2. Diferencia media del mismo signo en el periodo reciente.
+1. Menor pérdida que la referencia en el periodo principal, con p de Holm menor que 0.01 y asimetría de 3 o menos.
+2. Diferencia media del mismo signo en el periodo reciente. Es una condición débil: sin efecto real se cumple la mitad de las veces.
 3. Mejor que la referencia en al menos 2 de cada 3 activos.
 4. Como máximo un 1 % de pronósticos inutilizables.
 

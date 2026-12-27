@@ -17,11 +17,13 @@ import json
 from pathlib import Path
 
 import numpy as np
+import pandas as pd
 
 from src.security import redact_secrets
 
 ASSETS = ("ARM", "NVDA", "AMD", "AVGO", "QQQ")
 COLUMNS = ["timestamp", "open", "high", "low", "close", "volume"]
+ACTIONS_LIMIT = 900  # Alpaca returns at most 1000 actions per query and cuts silently
 MAX_LOG_MOVE = 0.64  # same limit as src.validation.forecast_targets
 
 
@@ -30,7 +32,12 @@ def export(assets, start: str, end: str, feed: str, out: Path, timeframe: str = 
     from src.data.alpaca_client import download_dataset
     from src.data.corporate_actions import adjust_as_of, download_actions
     raw = {a: download_dataset(a, start, end, timeframe, feed=feed) for a in assets}
-    actions = download_actions(list(assets), date.fromisoformat(start), date.fromisoformat(end))
+    # One query per asset: a joint query can lose splits past the limit without notice.
+    parts = [download_actions([a], date.fromisoformat(start), date.fromisoformat(end)) for a in assets]
+    for asset, part in zip(assets, parts):
+        if len(part) >= ACTIONS_LIMIT:
+            raise RuntimeError(f"{asset}: {len(part)} corporate actions, the answer may be cut")
+    actions = pd.concat(parts, ignore_index=True)
     # Only splits are applied, so a repeated dividend record must not stop the export.
     # Every other action still reaches adjust_as_of, which refuses what it cannot adjust.
     actions = actions.loc[actions.type.ne("cash_dividend")]

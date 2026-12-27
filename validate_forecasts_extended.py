@@ -45,6 +45,8 @@ FAMILIES = {  # one Holm family each, in each period
     "ewma_vs_persistence": ("variance", "persistence", "qlike", ("EWMA",)),
     "return_vs_zero": ("return", "zero", "se", ("hist_mean", "AutoReg", "kalman_level", "kalman_trend"))}
 MAX_FALLBACK, MIN_ASSET_SHARE = 0.01, 2/3
+MAX_SKEWNESS = 3.0  # above it the test rejects too often: an indication at most
+STRESS = ("2020-02-01", "2020-06-30")  # reported without these months; never decides
 
 
 def select(data: dict[str, pd.DataFrame]) -> tuple[dict[str, pd.DataFrame], dict[str, str]]:
@@ -53,13 +55,26 @@ def select(data: dict[str, pd.DataFrame]) -> tuple[dict[str, pd.DataFrame], dict
     reference = days[CALENDAR]
     excluded = {a: f"coverage {len(d & reference)/len(reference):.3f}" for a, d in days.items()
                 if len(d & reference) < MIN_COVERAGE*len(reference)}
-    return {a: f for a, f in data.items() if a not in excluded}, excluded
+    kept = {a: d & reference for a, d in days.items() if a not in excluded}
+    # Different gaps add up in the intersection: drop the asset with most missing
+    # sessions (the last one listed on a tie) until the common dates are enough.
+    while len(set.intersection(*kept.values())) < MIN_COVERAGE*len(reference):
+        worst = min(reversed(list(kept)), key=lambda a: len(kept[a]))
+        excluded[worst] = f"common dates below {MIN_COVERAGE:.0%}; coverage {len(kept.pop(worst))/len(reference):.3f}"
+    return {a: data[a] for a in kept}, excluded
 
 
 def compare(losses: pd.DataFrame, cfg: ForecastConfig) -> pd.DataFrame:
-    """Every family in both periods. A label crossing RECENT belongs to neither."""
+    """Every family in each period. A label crossing RECENT belongs to neither side.
+
+    A significant result on a strongly skewed series reads ``skewed_indication``.
+    """
     recent = pd.Timestamp(RECENT, tz=losses.origin.dt.tz)
     periods = {"unseen": losses.loc[losses.label_end < recent], "recent": losses.loc[losses.origin >= recent]}
+    first, last = (pd.Timestamp(day, tz=losses.origin.dt.tz) for day in STRESS)
+    calm = periods["unseen"]
+    periods["unseen_without_stress"] = calm.loc[(calm.label_end < first) |
+                                                (calm.origin >= last + pd.Timedelta(days=1))]
     parts = []
     for period, frame in periods.items():
         for family, (target, reference, loss, models) in FAMILIES.items():
@@ -67,6 +82,8 @@ def compare(losses: pd.DataFrame, cfg: ForecastConfig) -> pd.DataFrame:
             if part.loc[part.target.eq(target)].empty:
                 continue
             result = paired_comparison(part, cfg, target, reference, loss)
+            skewed = result.reading.isin(["lower_loss", "higher_loss"]) & result.skewness.abs().gt(MAX_SKEWNESS)
+            result["reading"] = result.reading.mask(skewed, "skewed_indication")
             parts.append(result.assign(period=period, family=family))
     return pd.concat(parts, ignore_index=True)
 
@@ -84,9 +101,12 @@ def decide(tests: pd.DataFrame, losses: pd.DataFrame) -> pd.DataFrame:
     for key, row in pooled.loc["unseen"].iterrows():
         later = pooled.mean_diff.get(("recent", *key), float("nan"))
         out = dict(zip(keys, key)) | {
-            "mean_diff": row.mean_diff, "p_holm": row.p_holm, "reading": row.reading,
+            "mean_diff": row.mean_diff, "p_holm": row.p_holm, "skewness": row.skewness,
+            "reading": row.reading,
+            "mean_diff_without_stress": pooled.mean_diff.get(("unseen_without_stress", *key), float("nan")),
             "recent_mean_diff": later, "assets_better": favourable.get(key, float("nan")),
-            "fallback_share": failed.get(key[1:], float("nan"))}
+            "fallback_share": failed.get(key[1:], float("nan")),
+            "reference_fallback_share": failed.get((*key[1:3], row.reference), float("nan"))}
         out["candidate"] = bool(row.reading == "lower_loss" and later < 0
                                 and out["assets_better"] >= MIN_ASSET_SHARE
                                 and out["fallback_share"] <= MAX_FALLBACK)
@@ -99,6 +119,7 @@ def protocol(cfg: ForecastConfig, data: dict[str, pd.DataFrame], excluded: dict,
             "data": meta, "families": FAMILIES, "recent_from": RECENT,
             "fixed": {"ewma_lambda": EWMA_LAMBDA, "persistence_bars": PERSISTENCE_BARS,
                       "har_bars": HAR_BARS, "absurd_band": [ABSURD_LOW, ABSURD_HIGH], "blas_threads": 1},
+            "max_skewness": MAX_SKEWNESS, "stress_months": STRESS, "min_coverage": MIN_COVERAGE,
             "candidate_rule": {"reading": "lower_loss", "recent_mean_diff": "<0",
                                "min_asset_share": MIN_ASSET_SHARE, "max_fallback": MAX_FALLBACK},
             "assets": {a: {"rows": len(f), "first": str(f.timestamp.iloc[0]),
