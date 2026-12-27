@@ -66,10 +66,18 @@ test("replay draws nothing published later, in any layer", async ({ page }) => {
   await expect(page.locator("#status")).toContainText(`Barras ${count + 1} de ${total}`);
   await page.click("#replay-back");
   await expect(page.locator("#status")).toContainText(`Barras ${count} de ${total}`);
+  // Dragging the slider sends several positions in one frame; the last bar must stay in view.
+  await page.evaluate(last => { const slider = document.getElementById("replay-slider") as HTMLInputElement;
+    for (const index of [last - 30, last - 5, last + 20, last]) { slider.value = String(index); slider.dispatchEvent(new Event("input")); } }, count - 1);
   // The last bar's date is the legend's default and no hover can reach past it.
   const box = (await page.locator("#chart").boundingBox())!;
   const legend = await page.locator("#legend").textContent();
-  await page.mouse.move(box.x + box.width - 90, box.y + 100);
+  // Two bars after the last one, wherever the chart has it once painted.
+  const after = await page.evaluate(count => new Promise<number>(done => requestAnimationFrame(() => requestAnimationFrame(() =>
+    done(window.quantChart.chart.timeScale().logicalToCoordinate((count + 1) as never)!)))), count);
+  const range = await page.evaluate(() => window.quantChart.chart.timeScale().getVisibleLogicalRange()!);
+  expect(range.to).toBeCloseTo(count + 6, 0);
+  await page.mouse.move(box.x + after, box.y + 100);
   await expect(page.locator("#legend")).toHaveText(legend!);
   await page.click("#replay-toggle");
   await expect(page.locator("#status")).toContainText(`Barras ${total}`);
@@ -200,4 +208,34 @@ test("a phone screen has no sideways scroll", async ({ page }) => {
     await open(page, `#/NVDA/1Week/${view}`);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
   }
+});
+
+test("market data opens first when there are keys, and never looks synthetic", async ({ page }) => {
+  let failing = true;
+  await page.route("**/api/v1/contexts", async route => {
+    const response = await route.fetch(), body = await response.json();
+    for (const feed of body.feeds) feed.available = true;
+    await route.fulfill({ response, json: body });
+  });
+  // The API of the tests has no keys: its synthetic answer is relabelled as SIP.
+  await page.route("**/api/v1/snapshot*", async route => {
+    const url = new URL(route.request().url());
+    expect(url.searchParams.get("feed")).toBe("sip");
+    if (failing) return route.fulfill({ status: 502, json: { error: { code: "provider_unauthorized", message: "Alpaca rechazó las claves del archivo .env." } } });
+    url.searchParams.set("feed", "synthetic");
+    const response = await route.fetch({ url: url.href, timeout: ENGINE }), snapshot = (await response.json()) as Snapshot;
+    Object.assign(snapshot.context, { feed: "sip", source: "alpaca", is_synthetic: false, adjustment: "split_asof", benchmark: "SPY" });
+    snapshot.data_status.state = "current";
+    return route.fulfill({ response, json: snapshot });
+  });
+  await page.goto("/#/NVDA/1Week/resumen");
+  await expect(page.locator("#message")).toContainText("Alpaca rechazó las claves");
+  failing = false;
+  await page.click("#retry");
+  await expect(page.locator("body")).toHaveAttribute("data-state", "ready", { timeout: ENGINE });
+  await expect(page.locator("#synthetic")).toBeHidden();
+  await expect(page.locator("#status")).toContainText("Feed SIP");
+  await expect(page.locator("#status")).toContainText("Ajuste Por splits");
+  await expect(page.locator("#side")).toContainText("frente a SPY");
+  await expect(page.locator("#ticker option")).toHaveCount(6);
 });

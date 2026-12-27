@@ -1,4 +1,4 @@
-# Contrato del visor: `quant.viewer.snapshot/0.2.0`
+# Contrato del visor: `quant.viewer.snapshot/0.3.0`
 
 Un snapshot es todo lo que el visor puede mostrar de un contexto en un instante `as_of`. Lo produce `src/viewer/snapshot.py`, lo valida `src/viewer/contract.py` y lo lee `poc/visual/src/api.ts`. Hoy solo existe con datos sintéticos.
 
@@ -21,7 +21,7 @@ Filtrar el snapshot completo en un instante da lo mismo que recalcular todo con 
 
 | Campo | Contenido |
 |---|---|
-| `context` | `ticker`, `timeframe`, `session`, `feed`, `adjustment`, `as_of`, `source`, `currency`, `is_synthetic`, `calendar`, `availability_basis`, `data_version`, `adjustment_as_of` |
+| `context` | `ticker`, `timeframe`, `session`, `feed`, `adjustment`, `as_of`, `source`, `currency`, `is_synthetic`, `calendar`, `availability_basis`, `data_version`, `adjustment_as_of`, `benchmark` |
 | `data_status` | `state` (`synthetic`, `current`, `stale`, `empty`), `last_available_at`, `complete_bars`, `partial_bars_excluded`, `unexplained_jumps` |
 | `bars` | columnas de igual largo: `open_time`, `close_time`, `available_at`, `open`, `high`, `low`, `close`, `volume` |
 | `price_adjustments[]` | operaciones societarias ya incorporadas a los precios anteriores: `type`, `known_at` y `split_ratio` |
@@ -35,12 +35,24 @@ Filtrar el snapshot completo en un instante da lo mismo que recalcular todo con 
 
 ## API local
 
-`python -m src.viewer.api` escucha en `127.0.0.1:8765`, solo lee y no maneja claves.
+`python -m src.viewer.api` escucha en `127.0.0.1:8765` y solo lee. Las claves de Alpaca se leen del `.env` local y no salen de ese proceso. Solo responde a peticiones dirigidas a `127.0.0.1` o `localhost`.
 
 - `GET /api/v1/contexts`: activos, marcos y feeds, con el motivo de los que no están disponibles.
-- `GET /api/v1/snapshot?ticker=&timeframe=&feed=&session=&adjustment=&as_of=`: un snapshot.
+- `GET /api/v1/snapshot?ticker=&timeframe=&feed=&session=&as_of=`: un snapshot.
 
-Los errores tienen la forma `{"error": {"code", "message"}}`. Los códigos son `unknown_context` y `feed_unavailable` (404), e `invalid_as_of`, `as_of_out_of_range` e `insufficient_history` (422). Pedir `iex` o `sip` responde 404; nunca se entregan datos sintéticos en su lugar.
+Los errores tienen la forma `{"error": {"code", "message"}}`:
+
+- 404: `unknown_context`, `feed_unavailable`.
+- 422: `invalid_as_of`, `as_of_out_of_range`, `insufficient_history`, `mixed_sources`, `adjusted_after_as_of`, `unadjusted_action`, `data_unusable`.
+- 502: `provider_` seguido del motivo que da Alpaca, por ejemplo `provider_unauthorized`.
+
+Un fallo de Alpaca nunca se sustituye por datos sintéticos ni por el otro feed.
+
+## Datos de Alpaca
+
+`src/viewer/market.py` descarga velas RAW y operaciones societarias de NVDA, AMD, AVGO, ARM, QQQ y SPY, con SPY como referencia. Quedan 15 minutos en memoria y no se guardan en disco. Cada petición ajusta los splits vigentes en su propio `as_of`. SIP llega con 16 minutos de retraso por el plan Basic.
+
+Historia pedida, en días naturales: 1100 para 1D y 1S, 365 para 4H y 160 para 1H.
 
 ## Conexión con el contrato de barras (#11)
 
@@ -49,7 +61,7 @@ Los errores tienen la forma `{"error": {"code", "message"}}`. Los códigos son `
 Hay dos rechazos sobre precios que nadie vio en `as_of`:
 
 - `adjusted_after_as_of`: los precios incluyen ajustes conocidos después. Si ajustó el proveedor, cuenta la fecha de descarga.
-- `unadjusted_action`: una serie sin ajustar cruza un split u otra operación que cambia las unidades. Por eso la tabla de operaciones de #12 es obligatoria, aunque esté vacía. Los dividendos en efectivo se admiten. También se rechaza una serie que dice estar ajustada y conserva el salto: porque la operación se conoció después del ajuste, o porque el precio cae más de la mitad de lo que indica el ratio. Este contraste no distingue splits menores de 3:2.
+- `unadjusted_action`: una serie sin ajustar cruza un split u otra operación que cambia las unidades. Por eso la tabla de operaciones de #12 es obligatoria, aunque esté vacía. Los dividendos y los repartos de ganancias de capital se admiten. También se rechaza una serie que dice estar ajustada y conserva el salto: porque la operación se conoció después del ajuste, o porque el precio cae más de la mitad de lo que indica el ratio. Este contraste no distingue splits menores de 3:2.
 
 `price_adjustments` solo declara operaciones conocidas y vigentes en la fecha de ajuste. Un salto entre barras de 1,8 veces o más sin operación en la tabla no se rechaza, porque puede ser real. Queda en `data_status.unexplained_jumps` y el visor lo avisa.
 
@@ -61,5 +73,5 @@ La prueba `test_filtering_equals_recomputing_with_the_bar_contract` aplica la re
 
 ## Pendiente
 
-- Servir `iex` y `sip` desde la API cuando se apruebe la fuente de datos (#10, #12).
 - Repetir la prueba temporal con datos reales descargados.
+- Confirmar los derechos de Alpaca antes de publicar capturas o datos.

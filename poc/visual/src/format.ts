@@ -32,6 +32,7 @@ const WORDS: Record<string, string> = {
   trend_continuation: "Continuación", regime_transition: "Cambio de régimen", divergence: "Divergencia",
   bullish: "alcista", bearish: "bajista", to_high_vol: "a alta volatilidad", to_low_vol: "a baja volatilidad",
   structure: "Estructura", volatility: "Volatilidad", regime: "Régimen", context: "Contexto", momentum: "Impulso",
+  none: "Sin ajuste", raw: "Sin ajuste", split_asof: "Por splits", synthetic: "Sintético", sip: "SIP", iex: "IEX", alpaca: "Alpaca", fixture: "Simulador local",
   observed: "Observado", descriptive: "Descriptivo", experimental: "Experimental", validated: "Validado", not_evaluable: "No evaluable",
 };
 export const word = (key: string) => WORDS[key] ?? EVIDENCE[key] ?? key.replaceAll("_", " ");

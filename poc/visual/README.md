@@ -1,6 +1,6 @@
 # Visor de Quant V2 (#20)
 
-Visor local de solo lectura sobre el motor actual de Quant. Los datos son sintéticos: los precios de NVDA y AMD son inventados. No conecta con Alpaca ni sustituye a `app.py`.
+Visor local de solo lectura sobre el motor actual de Quant. Con las claves de Alpaca en el `.env` de la raíz abre datos SIP reales. Sin claves usa un simulador, cuyos precios de NVDA y AMD son inventados. No sustituye a `app.py`.
 
 ## Usarlo
 
@@ -13,7 +13,7 @@ npm --prefix poc/visual run build
 python -m src.viewer.api
 ```
 
-Abre http://127.0.0.1:8765. La primera vez el motor tarda cerca de un minuto en calcular los ocho contextos.
+Abre http://127.0.0.1:8765. Cada activo y marco tarda unos segundos la primera vez.
 
 ## Qué hay
 

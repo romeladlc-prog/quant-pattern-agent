@@ -1,5 +1,5 @@
 /** Snapshot contract types and client. Field reference: docs/VIEWER_CONTRACT.md. */
-export const SCHEMA_VERSION = "quant.viewer.snapshot/0.2.0";
+export const SCHEMA_VERSION = "quant.viewer.snapshot/0.3.0";
 
 export type Status = "observed" | "descriptive" | "experimental" | "validated" | "not_evaluable";
 export type Value = number | string | boolean | null;
@@ -24,7 +24,7 @@ export interface Snapshot {
   context: { ticker: string; timeframe: string; session: string; feed: string; adjustment: string; as_of: number; source: string;
     currency: string; is_synthetic: boolean; calendar: string; availability_basis: string; data_version: string;
     /** Latest instant whose corporate actions rescaled the prices; null when they are as traded. */
-    adjustment_as_of: number | null };
+    adjustment_as_of: number | null; benchmark: string | null };
   data_status: { state: "synthetic" | "current" | "stale" | "empty"; last_available_at: number; complete_bars: number; partial_bars_excluded: number;
     /** When each split-sized jump without a recorded action became known. */
     unexplained_jumps: number[] };
@@ -33,7 +33,8 @@ export interface Snapshot {
   bars: Bars; series: Record<string, Series>; swings: Swing[]; patterns: Pattern[]; models: Record<string, ModelStatus>; warnings: string[];
 }
 export interface Request { ticker: string; timeframe: string; feed: string; asOf?: string }
-export interface Contexts { tickers: string[]; timeframes: string[]; feeds: { id: string; available: boolean; reason: string | null }[] }
+export interface Feed { id: string; available: boolean; reason: string | null; tickers: string[] }
+export interface Contexts { timeframes: string[]; feeds: Feed[] }
 
 export class ApiError extends Error {
   constructor(readonly code: string, message: string) { super(message); }

@@ -61,6 +61,8 @@ export class PriceChart {
   private cursor: { index: number; y: number } | null = null;
   private magnet: Magnet = "weak";
   private named = true;
+  /** The range asked for and not yet painted: several replay steps can fall in one frame. */
+  private pending: { from: number; to: number } | null = null;
 
   constructor(private readonly host: HTMLElement, private readonly store: DrawingStore, private readonly events: ChartEvents) {
     this.chart = createChart(host, {
@@ -100,7 +102,7 @@ export class PriceChart {
   // ── data ──────────────────────────────────────────────────────────────
 
   show(known: Known, fit: boolean): void {
-    const previous = this.known;
+    const previous = this.known, range = this.pending ?? this.chart.timeScale().getVisibleLogicalRange();
     this.known = known;
     this.cursor = null;
     const { bars, count } = known;
@@ -115,6 +117,13 @@ export class PriceChart {
     this.showMarkers();
     this.showDrawings();
     if (fit) this.fit();
+    // A replay jump keeps the last bar where it was, unless the user had scrolled away from it.
+    else if (range && previous?.snapshot === known.snapshot && previous.count - 1 <= range.to && previous.count - 1 >= range.from) {
+      const moved = known.count - previous.count;
+      this.pending = { from: range.from + moved, to: range.to + moved };
+      this.chart.timeScale().setVisibleLogicalRange(this.pending);
+      requestAnimationFrame(() => requestAnimationFrame(() => { this.pending = null; }));
+    }
   }
 
   /** The last 160 bars: enough context, and candles stay readable. */

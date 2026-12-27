@@ -104,17 +104,20 @@ def test_unanswerable_requests_fail_with_a_code(args, code):
     assert caught.value.code == code
 
 
-def test_api_never_serves_fixtures_as_market_data():
+def test_api_never_serves_fixtures_as_market_data(monkeypatch):
     pytest.importorskip("fastapi")
     from fastapi.testclient import TestClient
+    from src.viewer import market
     from src.viewer.api import SnapshotService, create_app
 
+    monkeypatch.setattr(market, "missing_keys", lambda: True)
     service = SnapshotService(workers=1)
     try:
-        client = TestClient(create_app(service))
+        client = TestClient(create_app(service), base_url="http://127.0.0.1")
         for query, status, code in (
                 ("ticker=NVDA&timeframe=1Week&feed=sip", 404, "feed_unavailable"),
-                ("ticker=NVDA&timeframe=1Week&adjustment=split", 404, "unknown_context"),
+                ("ticker=NVDA&timeframe=1Week&feed=otc", 404, "feed_unavailable"),
+                ("ticker=NVDA&timeframe=1Week&session=extended", 404, "unknown_context"),
                 ("ticker=TSLA&timeframe=1Week", 404, "unknown_context"),
                 ("ticker=NVDA&timeframe=1Week&as_of=2024-03-08", 422, "invalid_as_of"),
                 ("ticker=NVDA&timeframe=1Week&as_of=2030-01-01T00:00:00Z", 422, "as_of_out_of_range")):
@@ -124,6 +127,7 @@ def test_api_never_serves_fixtures_as_market_data():
         assert feeds == {"synthetic": True, "iex": False, "sip": False}
         answer = client.get("/api/v1/snapshot?ticker=NVDA&timeframe=1Week")
         assert answer.status_code == 200 and answer.json()["context"]["is_synthetic"]
+        assert client.get("/api/v1/contexts", headers={"host": "attacker.example"}).status_code == 400
     finally:
         service.close()
 
@@ -181,6 +185,8 @@ def test_dataset_snapshot_rejects_mixed_sources(changes):
     ("split_asof", "2024-03-16", [], "adjusted_after_as_of"),
     ("split", None, [], "adjusted_after_as_of"),  # adjusted by the provider when downloaded
     ("raw", None, [("cash_dividend", "2023-06-07", None)], None),
+    ("raw", None, [("capital_gains_distribution", "2023-06-07", None)], None),
+    ("split_asof", "2024-03-15 21:00", [("capital_gains_distribution", "2023-06-07", None)], None),
     ("raw", None, [("forward_split", "2024-06-07", 10.)], None),
 ])
 def test_dataset_snapshot_refuses_prices_nobody_saw(adjustment, adjusted, rows, code):
