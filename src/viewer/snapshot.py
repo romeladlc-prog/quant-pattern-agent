@@ -58,6 +58,11 @@ FEATURES = {"skew_20": ("rolling_skew_20", "Asimetría 20"), "kurtosis_20": ("ro
             "autocorr_lag5": ("autocorr_lag5", "Autocorrelación rezago 5"),
             "drawdown": ("drawdown", "Caída desde máximo")}
 
+# Smaller splits than 3:2 cannot be told from a normal move by looking at the price.
+SPLIT_CHECK = float(np.log(1.5))-1e-9
+# A jump between two bars near 2:1 or larger is reported when no action explains it.
+UNEXPLAINED_JUMP = float(np.log(1.8))
+
 
 class SnapshotError(Exception):
     """A request the service cannot answer; ``code`` is part of the API."""
@@ -138,7 +143,7 @@ def _digest(payload) -> str:
 def build_snapshot(ticker: str, timeframe: str, source: pd.DataFrame, *, as_of: pd.Timestamp,
                    benchmark: pd.DataFrame | None,
                    context_bars: dict[str, pd.DataFrame], context: dict,
-                   price_adjustments: list[dict] = ()) -> dict:
+                   price_adjustments: list[dict] = (), unexplained_jumps: list[int] = ()) -> dict:
     """``source`` and the other frames must already be limited to ``as_of``.
 
     ``source`` needs an ``available_at`` column: it is read, never derived here.
@@ -170,7 +175,8 @@ def build_snapshot(ticker: str, timeframe: str, source: pd.DataFrame, *, as_of: 
         "context": {"ticker": ticker, "timeframe": timeframe, "as_of": int(as_of.timestamp()), **context},
         "data_status": {"state": _state(context["is_synthetic"], timeframe, as_of, bars.available_at.iloc[-1]),
                         "last_available_at": known[-1], "complete_bars": len(bars),
-                        "partial_bars_excluded": len(source)-len(bars)},
+                        "partial_bars_excluded": len(source)-len(bars),
+                        "unexplained_jumps": list(unexplained_jumps)},
         "bars": {"open_time": opened, "close_time": _epoch(closes), "available_at": known, **columns},
         "price_adjustments": list(price_adjustments),
         "series": series,
@@ -212,14 +218,55 @@ def _rescaled_by(adjustment: str) -> set[str]:
     return splits | ({"cash_dividend"} if adjustment in ("dividend", "all", "split_dividend_asof") else set())
 
 
-def _actions_inside(dataset, bars: pd.DataFrame, actions: pd.DataFrame, as_of: pd.Timestamp) -> pd.DataFrame:
-    """Actions that fall between the first and the last of ``bars`` or later, in effect at ``as_of``."""
+def _dates(stamps: pd.Series) -> pd.Series:
+    return stamps.dt.tz_convert(NY).dt.date
+
+
+def _price_gap(bars: pd.DataFrame, day) -> float | None:
+    """Log fall of the price across ``day``, or None if the bars do not span it."""
+    closed = _dates(bars.close_time)
+    if bars.empty or not _dates(bars.open_time).iloc[0] < day <= closed.iloc[-1]:
+        return None
+    after = int((closed < day).sum())
+    row = bars.iloc[after]
+    # A weekly bar can hold the action inside it; then only its close is on the new scale.
+    price = row.open if row.open_time.tz_convert(NY).date() >= day else row.close
+    return float(np.log((bars.close.iloc[after-1] if after else row.open)/price))
+
+
+def _split_actions(dataset, bars: pd.DataFrame, actions: pd.DataFrame, as_of: pd.Timestamp,
+                   adjusted: pd.Timestamp | None) -> pd.DataFrame:
+    """Actions already folded into ``bars``. Raises if the units of the prices change inside them."""
+    meta, rescaled = dataset.meta, _rescaled_by(dataset.meta.adjustment)
     if bars.empty:
         return actions.iloc[:0]
-    first = bars.open_time.iloc[0].tz_convert(NY).date()
-    today = as_of.tz_convert(NY).date()
-    return actions.loc[actions.symbol.eq(dataset.meta.symbol) & (actions.known_at <= as_of)
-                       & actions.ex_date.map(lambda day: first < day <= today).astype(bool)]
+    mine = actions.loc[actions.symbol.eq(meta.symbol) & (actions.known_at <= as_of)
+                       & actions.ex_date.map(lambda day: day > _dates(bars.open_time).iloc[0]).astype(bool)]
+    folded = mine.type.isin(rescaled)
+    if adjusted is not None:
+        # The adjustment only holds what was known, and in effect, when it was made.
+        folded &= (mine.known_at <= adjusted) & mine.ex_date.map(lambda day: day <= adjusted.tz_convert(NY).date()).astype(bool)
+    broken = []
+    for action, done in zip(mine.itertuples(), folded):
+        gap = _price_gap(bars, action.ex_date)
+        if gap is None or action.type in ("cash_dividend", "name_change"):
+            continue
+        expected = 0. if pd.isna(action.split_ratio) else float(np.log(action.split_ratio))
+        # An adjusted series that still falls by most of the ratio was adjusted without this action.
+        if not done or (abs(expected) >= SPLIT_CHECK and gap/expected > .5):
+            broken.append(f"{action.type} {action.ex_date}")
+    if broken:
+        raise SnapshotError("unadjusted_action", f"{meta.symbol} tiene precios sin ajustar por: {', '.join(broken)}.", 422)
+    return mine.loc[folded].sort_values("known_at")
+
+
+def _unexplained_jumps(bars: pd.DataFrame, actions: pd.DataFrame, symbol: str) -> list[int]:
+    """When each jump of split size with no action on record became known: the table may be incomplete."""
+    jump = np.log(bars.open.astype(float)/bars.close.astype(float).shift(1)).abs() >= UNEXPLAINED_JUMP
+    listed = list(actions.loc[actions.symbol.eq(symbol), "ex_date"])
+    opened, previous = _dates(bars.open_time), _dates(bars.close_time).shift(1)
+    return [int(bars.available_at[i].timestamp()) for i in bars.index[jump]
+            if not any(previous[i] < day <= opened[i] for day in listed)]
 
 
 def dataset_snapshot(datasets: dict[str, object], timeframe: str, *, as_of: pd.Timestamp,
@@ -245,32 +292,24 @@ def dataset_snapshot(datasets: dict[str, object], timeframe: str, *, as_of: pd.T
         bars = dataset.bars
         return bars.loc[bars.is_complete & (bars.available_at <= as_of)].reset_index(drop=True)
 
-    rescaled = _rescaled_by(meta.adjustment)
     adjusted = None
     for dataset in [*datasets.values(), *([] if benchmark is None else [benchmark])]:
         if as_of > dataset.meta.ingested_at:
             raise SnapshotError("as_of_out_of_range", f"Los datos se descargaron el {dataset.meta.ingested_at.isoformat()}.", 422)
-        if rescaled:
+        if _rescaled_by(meta.adjustment):
             # A provider adjusts with everything it knows when it answers.
             adjusted = dataset.meta.adjustment_asof or dataset.meta.ingested_at
             if adjusted > as_of:
                 raise SnapshotError("adjusted_after_as_of", f"Los precios de {dataset.meta.symbol} incluyen ajustes conocidos hasta "
                                     f"{adjusted.isoformat()}, después de la fecha pedida.", 422)
-        bars = known(dataset)
-        inside = _actions_inside(dataset, bars, actions, as_of)
-        # Only a jump between two bars breaks a series; dividends stay as the market traded them.
-        last = bars.open_time.iloc[-1].tz_convert(NY).date() if len(bars) else None
-        breaks = inside.loc[~inside.type.isin(rescaled | {"cash_dividend", "name_change"})]
-        breaks = breaks.loc[breaks.ex_date.map(lambda day: day <= last).astype(bool)]
-        if len(breaks):
-            listed = ", ".join(f"{a.type} {a.ex_date}" for a in breaks.itertuples())
-            raise SnapshotError("unadjusted_action", f"{dataset.meta.symbol} tiene precios sin ajustar por: {listed}.", 422)
+        folded = _split_actions(dataset, known(dataset), actions, as_of, adjusted)
+        if dataset is chosen:
+            applied = folded
 
     bars = chosen.bars
     # Incomplete bars stay in the source only so that the snapshot can count them as excluded.
     source = bars.loc[(bars.available_at <= as_of) | (~bars.is_complete & (bars.open_time <= as_of))]
     basis = "reconstructed" if (known(chosen).availability_basis == "reconstructed").any() else "observed"
-    applied = _actions_inside(chosen, known(chosen), actions, as_of).sort_values("known_at")
     return build_snapshot(
         meta.symbol, timeframe, source, as_of=as_of,
         benchmark=None if benchmark is None else known(benchmark),
@@ -281,4 +320,5 @@ def dataset_snapshot(datasets: dict[str, object], timeframe: str, *, as_of: pd.T
                  "adjustment_as_of": None if adjusted is None else int(adjusted.timestamp())},
         price_adjustments=[{"type": a.type, "known_at": int(a.known_at.timestamp()),
                             "split_ratio": None if pd.isna(a.split_ratio) else float(a.split_ratio)}
-                           for a in applied.loc[applied.type.isin(rescaled)].itertuples()])
+                           for a in applied.itertuples()],
+        unexplained_jumps=_unexplained_jumps(known(chosen), actions, meta.symbol))

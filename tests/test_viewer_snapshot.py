@@ -206,6 +206,50 @@ def test_dataset_snapshot_lists_the_split_already_in_the_prices():
         {"type": "forward_split", "known_at": int(at("2023-06-07").timestamp()), "split_ratio": 10.}]
 
 
+def shifted(end, adjustment_asof, day, by=10.):
+    """Bars that fall by ``by`` on ``day`` although they claim to be adjusted at ``adjustment_asof``."""
+    meta = {"adjustment": "split_asof", "adjustment_asof": adjustment_asof}
+    datasets = contract_datasets(end, **dict.fromkeys(("1Hour", "4Hour", "1Day", "1Week"), meta))
+    for dataset in datasets.values():
+        late = dataset.bars.open_time >= pd.Timestamp(day, tz=NY)
+        prices = ["open", "high", "low", "close"]
+        dataset.bars[prices] = dataset.bars[prices].where(~late, dataset.bars[prices]/by)
+    return datasets
+
+
+def test_dataset_snapshot_checks_the_adjustment_against_the_price():
+    """Audit #8, second round: the split is on the table, but the series was adjusted without it."""
+    end, split = at("2024-03-15 21:00"), actions(("forward_split", "2023-06-05", 10.))
+    with pytest.raises(SnapshotError) as caught:
+        dataset_snapshot(shifted(end, end, "2023-06-05"), "1Week", as_of=end, actions=split)
+    assert caught.value.code == "unadjusted_action"
+    # Nobody listed the split: it cannot be proved, so it is reported with its date.
+    snapshot = dataset_snapshot(shifted(end, end, "2023-06-05"), "1Week", as_of=end, actions=NONE)
+    week = snapshot["bars"]["open_time"].index(int(at("2023-06-05").timestamp()))
+    assert snapshot["data_status"]["unexplained_jumps"] == [snapshot["bars"]["available_at"][week]]
+
+
+def test_dataset_snapshot_declares_only_what_the_adjustment_knew():
+    end = at("2024-03-15 21:00")
+    meta = {"adjustment": "split_asof", "adjustment_asof": at("2024-03-01 21:00")}
+    datasets = contract_datasets(end, **dict.fromkeys(("1Hour", "4Hour", "1Day", "1Week"), meta))
+    with pytest.raises(SnapshotError) as caught:  # in effect between two bars, after the adjustment
+        dataset_snapshot(datasets, "1Week", as_of=end, actions=actions(("forward_split", "2024-03-06", 10.)))
+    assert caught.value.code == "unadjusted_action"
+    for dataset in datasets.values():
+        dataset.bars = dataset.bars.loc[dataset.bars.available_at <= at("2024-03-01 21:00")]
+    snapshot = dataset_snapshot(datasets, "1Week", as_of=end, actions=actions(("forward_split", "2024-03-06", 10.)))
+    assert snapshot["price_adjustments"] == []
+
+
+def test_dataset_snapshot_finds_a_split_inside_the_last_weekly_bar():
+    end = at("2024-03-15 21:00")
+    datasets = {"1Week": contract_datasets(end)["1Week"]}
+    with pytest.raises(SnapshotError) as caught:
+        dataset_snapshot(datasets, "1Week", as_of=end, actions=actions(("forward_split", "2024-03-13", 10.)))
+    assert caught.value.code == "unadjusted_action"
+
+
 def test_dataset_snapshot_never_answers_beyond_the_download():
     end = at("2024-03-15 21:00")
     with pytest.raises(SnapshotError) as caught:
@@ -271,3 +315,11 @@ def test_a_later_split_never_reaches_an_earlier_snapshot():
     assert ask(corporate.adjust_as_of(raw, table, before), before)["bars"]["close"][-1] > 700
     adjusted = ask(corporate.adjust_as_of(raw, table, after), after)
     assert max(adjusted["bars"]["close"]) < 90 and adjusted["price_adjustments"][0]["split_ratio"] == 10
+    stale = corporate.adjust_as_of(raw, table.iloc[:0], after)  # adjusted with a table that lacked the split
+    late = table.assign(known_at=at("2024-07-03 12:00"))  # the split was recorded after the adjustment
+    for dataset, rows, as_of in ((stale, table, after), (corporate.adjust_as_of(raw, late, after), late, at("2024-07-05 21:00"))):
+        with pytest.raises(SnapshotError) as caught:
+            dataset_snapshot({"1Day": dataset}, "1Day", as_of=as_of, actions=rows)
+        assert caught.value.code == "unadjusted_action"
+    early = corporate.adjust_as_of(raw, table, at("2024-06-07 21:00"))
+    assert ask(early, at("2024-06-12 21:00"))["price_adjustments"] == []

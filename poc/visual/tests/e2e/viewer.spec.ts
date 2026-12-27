@@ -147,11 +147,14 @@ test("the replay says when a later split rescaled the prices", async ({ page }) 
   await page.route("**/api/v1/snapshot*", async route => {
     const response = await route.fetch({ timeout: ENGINE }), snapshot = (await response.json()) as Snapshot;
     snapshot.price_adjustments = [{ type: "forward_split", known_at: snapshot.bars.available_at[120], split_ratio: 10 }];
+    snapshot.data_status.unexplained_jumps = [snapshot.bars.available_at[120]];
     await route.fulfill({ response, json: snapshot });
   });
   await open(page);
   await expect(page.locator("#adjusted")).toBeHidden();
+  await expect(page.locator("#jumps")).toContainText("sin operación societaria registrada");
   await page.click("#replay-toggle");
+  await expect(page.locator("#jumps")).toBeHidden();
   const price = Number((await page.locator(".hero").textContent())!.split(" ")[0]);
   await expect(page.locator("#adjusted")).toBeVisible();
   const traded = /era ([\d.,]+)\.$/.exec((await page.locator("#adjusted").textContent())!)![1].replaceAll(",", "");

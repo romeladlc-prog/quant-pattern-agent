@@ -12,7 +12,7 @@ export function benchSnapshot(count: number, request: Request): Snapshot {
   return {
     schema_version: SCHEMA_VERSION, snapshot_id: "bench", content_hash: "bench",
     context: { ...request, session: "regular", adjustment: "none", as_of: times[count - 1] + day, source: "fixture", currency: "USD", is_synthetic: true, calendar: "none", availability_basis: "reconstructed", data_version: "bench", adjustment_as_of: null }, price_adjustments: [],
-    data_status: { state: "synthetic", last_available_at: times[count - 1] + day, complete_bars: count, partial_bars_excluded: 0 },
+    data_status: { state: "synthetic", last_available_at: times[count - 1] + day, complete_bars: count, partial_bars_excluded: 0, unexplained_jumps: [] },
     bars: { open_time: times, close_time: times.map(time => time + day / 2), available_at: times.map(time => time + day), open, close, high: close.map((value, i) => Math.max(value, open[i]) + 0.4), low: close.map((value, i) => Math.min(value, open[i]) - 0.4), volume: close.map((_, i) => Math.round(1e5 + 9e4 * Math.abs(Math.sin(i * 2.7)))) },
     series: { mean_20: line("Media 20", mean), kalman_level: line("Nivel Kalman", mean), support: line("Soporte", mean.map(v => v && v - 5)), resistance: line("Resistencia", mean.map(v => v && v + 5)), hmm_p_high: line("HMM2", close.map((_, i) => (Math.sin(i / 50) + 1) / 2)), markov_p_high: line("Markov2", close.map((_, i) => (Math.cos(i / 50) + 1) / 2)) },
     swings: [], patterns: [], models: {}, warnings: [],

@@ -55,6 +55,7 @@ def validate_snapshot(snapshot: dict) -> dict:
     adjusted = context["adjustment_as_of"]
     _require(adjusted is None or adjusted <= as_of, "context: prices adjusted after as_of")
     _require(all(a["known_at"] <= as_of for a in snapshot["price_adjustments"]), "price_adjustments: known_at")
+    _require(all(t <= as_of for t in snapshot["data_status"]["unexplained_jumps"]), "unexplained_jumps: known_at")
     n = len(bars["open_time"])
     for name in BAR_FIELDS:
         _require(len(bars[name]) == n, f"bars.{name}: length")

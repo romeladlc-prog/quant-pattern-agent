@@ -3,7 +3,7 @@ import { ApiError, fetchContexts, SnapshotClient, type Contexts, type Snapshot }
 import { LAYERS, PriceChart } from "./chart";
 import { byId, h } from "./dom";
 import { DrawingStore, SHORT, TOOLS } from "./drawings";
-import { formatBar, formatMoment, formatNumber, formatSigned, isoDate, word } from "./format";
+import { formatBar, formatDay, formatMoment, formatNumber, formatSigned, isoDate, word } from "./format";
 import { knownAt, type Known } from "./known";
 import { findReplayIndexForDate, nextReplayIndex, previousReplayIndex, REPLAY_SPEEDS, replaySpeedToMs, type ReplaySpeed } from "./vendor/openterminalui/shared/chart/replay";
 import { overlayTool, type OverlayType } from "./vendor/talyx/drawings/registry";
@@ -123,6 +123,9 @@ function refreshStatus(): void {
   const traded = known?.tradedPrice;
   byId("adjusted").hidden = traded === undefined;
   byId("adjusted").textContent = traded === undefined ? "" : `Precios reajustados por una operación societaria posterior a esta fecha. ${traded === null ? "En ese momento se veían otros precios." : `El cierre que se veía entonces era ${formatNumber(traded)}.`}`;
+  const jumps = known ? known.snapshot.data_status.unexplained_jumps.filter(time => time <= known!.decisionAt) : [];
+  byId("jumps").hidden = !jumps.length;
+  byId("jumps").textContent = jumps.length ? `Salto de precio sin operación societaria registrada: ${jumps.map(formatDay).join(", ")}. Puede faltar un split y falsear los indicadores.` : "";
   if (!snapshot || !known) { status.replaceChildren(); return; }
   const { context, data_status: data } = snapshot, partial = data.partial_bars_excluded;
   const state = { synthetic: "Datos sintéticos", current: "Actualizado", stale: "Desactualizado", empty: "Sin datos" }[data.state];
