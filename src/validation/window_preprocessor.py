@@ -1,7 +1,7 @@
 """Robust scaling and imputation fitted on the training window only (issue #16).
 
 Adapted from TalyxTerminal, Copyright 2026 the TalyxTerminal authors, licensed
-under the Apache License 2.0 (licenses/TalyxTerminal-Apache-2.0.txt). Source:
+under the Apache License 2.0 (third_party/TalyxTerminal/LICENSE). Source:
 modules/quant/native/signal_engine/generators.py, class WindowPreprocessor,
 commit d24906dfe47a4798a931ce7824e06b8b2844c7d5.
 

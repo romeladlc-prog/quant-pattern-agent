@@ -1,7 +1,7 @@
 """Tests adapted from TalyxTerminal for the components reused in #16.
 
 Copyright 2026 the TalyxTerminal authors, Apache License 2.0
-(licenses/TalyxTerminal-Apache-2.0.txt), commit
+(third_party/TalyxTerminal/LICENSE), commit
 d24906dfe47a4798a931ce7824e06b8b2844c7d5. Sources in tests/unit:
 test_quant_b2_signal.py (c8 tabular split and preprocessing),
 test_quant_signal_alloc_review_fixes.py (sa6 purge gap) and

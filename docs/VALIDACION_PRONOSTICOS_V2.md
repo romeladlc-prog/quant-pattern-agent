@@ -71,7 +71,7 @@ python validate_forecasts.py --csv-dir <carpeta> --evaluation-end 2026-06-30
 
 ## 3. Reutilización
 
-Origen: [TalyxTerminal](https://github.com/TalyxTerminal/TalyxTerminal) en `d24906dfe47a4798a931ce7824e06b8b2844c7d5`, Apache-2.0. Copia de la licencia en `licenses/TalyxTerminal-Apache-2.0.txt`.
+Origen: [TalyxTerminal](https://github.com/TalyxTerminal/TalyxTerminal) en `d24906dfe47a4798a931ce7824e06b8b2844c7d5`, Apache-2.0. Copias de la licencia y del aviso en `third_party/TalyxTerminal/`.
 
 | Componente | Decisión | Motivo y cambios |
 |---|---|---|
@@ -81,7 +81,7 @@ Origen: [TalyxTerminal](https://github.com/TalyxTerminal/TalyxTerminal) en `d249
 | `generators.py`: `check_signal_lookahead` | No copiado | `prefix_check` de Quant ya compara prefijos con igualdad exacta. |
 | `freeze_store.py` | Adaptado en parte | De 1080 líneas se conservan el hash por contenido, el manifiesto, la escritura atómica y la verificación. Sin SQLite, bloqueos, enlaces ni SDK de Talyx, y sin dependencias nuevas. |
 
-**Tests.** `tests/test_talyx_adapted.py` adapta cuatro casos de tres archivos de Talyx: partición con purga, preprocesado frente a valores extremos en test, purga que no deja folds y material corrupto. Se omiten las secciones que dependen de su SDK, SQLite o LightGBM.
+**Tests.** `tests/test_talyx_validation_adapted.py` adapta cuatro casos de tres archivos de Talyx: partición con purga, preprocesado frente a valores extremos en test, purga que no deja folds y material corrupto. Se omiten las secciones que dependen de su SDK, SQLite o LightGBM.
 
 ## 4. Pendiente
 
