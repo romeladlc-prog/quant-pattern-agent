@@ -2,17 +2,22 @@
 from __future__ import annotations
 
 import os
+import time as clock
+from collections import deque
 from datetime import date, datetime, time, timedelta
 from pathlib import Path
 from typing import Union
 
 import pandas as pd
-from alpaca.data.enums import DataFeed
+from alpaca.common.exceptions import APIError
+from alpaca.data.enums import Adjustment, DataFeed
 from alpaca.data.historical import StockHistoricalDataClient
 from alpaca.data.requests import StockBarsRequest
 from alpaca.data.timeframe import TimeFrame, TimeFrameUnit
 from dotenv import load_dotenv
 
+from src.data.bar_contract import (BASIC_POLICIES, SOURCE_TIMEFRAME, AvailabilityPolicy,
+                                   BarDataset, build_dataset)
 from src.security import redact_secrets
 
 DateLike = Union[str, date, datetime, pd.Timestamp]
@@ -22,6 +27,65 @@ NY = "America/New_York"
 COLUMNS = ["timestamp", "open", "high", "low", "close", "volume"]
 WEEKLY_COLUMNS = COLUMNS + ["source_last_timestamp", "source_last_session_close", "is_complete"]
 DEFAULT_FEED = "iex"
+ADJUSTMENTS = {item.value for item in Adjustment}
+# Basic plan (docs.alpaca.markets/us/docs/about-market-data-api): 200 historical calls
+# per minute and no SIP for the latest 15 minutes. Both keep a safety margin.
+CALLS_PER_MINUTE = 180
+SIP_DELAY = pd.Timedelta(minutes=16)
+
+
+class AlpacaAccessError(RuntimeError):
+    """Failed request with a machine-readable ``reason``; the feed is never substituted."""
+
+    def __init__(self, message: str, reason: str, status: int | None):
+        super().__init__(message)
+        self.reason, self.status = reason, status
+
+
+class RateLimiter:
+    """Sliding one-minute window shared by every request of this process."""
+
+    def __init__(self, calls: int = CALLS_PER_MINUTE, now=clock.monotonic, sleep=clock.sleep):
+        self.calls, self.now, self.sleep = calls, now, sleep
+        self.sent: deque[float] = deque()
+        self.total = 0
+
+    def wait(self) -> None:
+        while self.sent and self.now() - self.sent[0] >= 60:
+            self.sent.popleft()
+        if len(self.sent) >= self.calls:
+            self.sleep(60 - (self.now() - self.sent[0]))
+            self.sent.popleft()
+        self.sent.append(self.now())
+        self.total += 1
+
+
+LIMITER = RateLimiter()
+
+
+def throttled(client):
+    """Count and pace every HTTP call, pages included; retry 429 past a full window."""
+    if hasattr(client, "_one_request"):
+        send = client._one_request
+
+        def paced(*args, **kwargs):
+            LIMITER.wait()
+            return send(*args, **kwargs)
+        client._one_request = paced
+        client._retry, client._retry_wait = 5, 15
+    return client
+
+
+def access_error(error: Exception, context: str) -> AlpacaAccessError:
+    try:
+        status = error.status_code if isinstance(error, APIError) else None
+    except AttributeError:
+        status = None
+    text = redact_secrets(str(error))
+    reason = ("feed_not_permitted" if status == 403 and "subscription" in text.lower() else
+              "forbidden" if status == 403 else "unauthorized" if status == 401 else
+              "rate_limited" if status == 429 else "other")
+    return AlpacaAccessError(f"{context}: {text}", reason, status)
 
 
 def _as_utc(value: DateLike, name: str) -> pd.Timestamp:
@@ -69,30 +133,59 @@ def _alpaca_timeframe(value: str) -> TimeFrame:
 
 
 def download_raw_bars(symbol: str, start: DateLike, end: DateLike,
-                      timeframe: str = "1Day", feed: str | None = None) -> pd.DataFrame:
+                      timeframe: str = "1Day", feed: str | None = None,
+                      adjustment: str = "raw", asof: str | None = None,
+                      now: pd.Timestamp | None = None) -> pd.DataFrame:
     """Return Alpaca response.df unchanged, including its index and inclusive end.
 
-    The feed used is recorded in ``attrs["feed"]``; see ``data_feed``.
+    ``attrs`` records feed, adjustment, symbol ``asof``, effective end and
+    ``ingested_at``. RAW prices are the default and the API default: splits stay
+    visible. ``asof`` only maps ticker changes; it does not make data point-in-time.
+    A SIP request is cut to the delay the Basic plan allows.
     """
     if not symbol or not symbol.strip():
         raise ValueError("El símbolo no puede estar vacío.")
     if timeframe not in {"15Min", "1Hour", "1Day", "1Week"}:
         raise ValueError("RAW solo admite 15Min, 1Hour, 1Day o 1Week.")
+    if adjustment not in ADJUSTMENTS:
+        raise ValueError(f"Ajuste inválido: {adjustment!r}. Opciones: {sorted(ADJUSTMENTS)}")
     first, last = _bounds(start, end)
     key, secret = _settings()
     source = data_feed(feed)
+    now = pd.Timestamp.now(tz="UTC") if now is None else _as_utc(now, "now")
+    if source == "sip":
+        last = min(last, now - SIP_DELAY)
+        if first >= last:
+            raise ValueError("SIP Basic no permite consultar los últimos 15 minutos.")
     request = StockBarsRequest(symbol_or_symbols=symbol.strip().upper(),
                                timeframe=_alpaca_timeframe(timeframe),
                                start=first.to_pydatetime(), end=last.to_pydatetime(),
-                               feed=DataFeed(source))
+                               feed=DataFeed(source), adjustment=Adjustment(adjustment), asof=asof)
     try:
-        raw = StockHistoricalDataClient(key, secret).get_stock_bars(request).df
+        raw = throttled(StockHistoricalDataClient(key, secret)).get_stock_bars(request).df
     except Exception as error:
-        message = redact_secrets(str(error))
-        raise RuntimeError(f"No se pudieron descargar datos de Alpaca ({source}) para "
-                           f"{symbol.strip().upper()}: {message}") from None
-    raw.attrs["feed"] = source
+        raise access_error(error, f"No se pudieron descargar datos de Alpaca ({source}) para "
+                                  f"{symbol.strip().upper()}") from None
+    raw.attrs.update(feed=source, adjustment=adjustment, asof=asof,
+                     end=last.isoformat(), ingested_at=now.isoformat())
     return raw
+
+
+def download_dataset(symbol: str, start: DateLike, end: DateLike, timeframe: str = "1Day",
+                     session: str = "regular", feed: str | None = None, adjustment: str = "raw",
+                     asof: str | None = None,
+                     policy: AvailabilityPolicy | None = None) -> BarDataset:
+    """Download bars under the point-in-time contract of ``src.data.bar_contract``."""
+    if (timeframe, session) not in SOURCE_TIMEFRAME:
+        raise ValueError("Timeframe o sesión no soportado.")
+    if policy is None and data_feed(feed) not in BASIC_POLICIES:
+        raise ValueError("Este feed necesita una política de disponibilidad explícita.")
+    raw = download_raw_bars(symbol, start, end, SOURCE_TIMEFRAME[timeframe, session], feed,
+                            adjustment, asof)
+    return build_dataset(raw, symbol=symbol.strip().upper(), start=_as_utc(start, "start"),
+                         end=raw.attrs["end"], timeframe=timeframe, session=session,
+                         feed=raw.attrs["feed"], adjustment=adjustment, symbol_asof=asof,
+                         ingested_at=raw.attrs["ingested_at"], policy=policy)
 
 
 def _frame(raw: pd.DataFrame, start: pd.Timestamp, end: pd.Timestamp) -> pd.DataFrame:
@@ -226,5 +319,5 @@ def download_historical_bars(symbol: str, start: DateLike, end: DateLike,
               "1Hour" if timeframe == "4Hour" else timeframe)
     raw = download_raw_bars(symbol, start, end, source, feed)
     bars = normalize_bars(raw, start, end, timeframe, session)
-    bars.attrs["feed"] = raw.attrs.get("feed")
+    bars.attrs.update({key: raw.attrs.get(key) for key in ("feed", "adjustment")})
     return bars

@@ -11,3 +11,18 @@
 La liquidez del activo (`dollar_volume`, `relative_volume`, Amihud y gap) se deriva de OHLCV; no es una fuente macro. Turnover queda faltante sin acciones en circulación fechadas. VIX term structure y put/call ratio quedan faltantes. Para detalles de unidades, fórmula de liquidez neta y desfases, véase [PHASE5_SOURCES.md](../PHASE5_SOURCES.md).
 
 Las fuentes originales documentadas por el proveedor son [Alpaca Historical API](https://docs.alpaca.markets/us/docs/historical-api), [Cboe VIX Historical Data](https://www.cboe.com/tradable_products/vix/vix_historical_data) y [FRED/ALFRED API](https://fred.stlouisfed.org/docs/api/fred/).
+
+## Contrato de barras V2
+
+Las barras nuevas se obtienen con `download_dataset`; los campos se describen en `src/data/bar_contract.py`. `download_historical_bars` sigue igual para los validadores existentes, con dos límites conocidos: en cierres tempranos incluye el post-market como sesión regular, y puede marcar completa una semana cuyo viernes aún no se publicó.
+
+| Serie | `available_at` |
+|---|---|
+| Intradía | cierre del bloque + retraso del feed (SIP Basic 15 min, IEX 0) + 1 min de margen |
+| 1Day, 1Week | fin del post-market (20:00 ET; 17:00 ET en cierre temprano) + el mismo retraso y margen |
+
+La regla diaria se debe a que Alpaca documenta que las operaciones de horario extendido actualizan el volumen de la barra diaria ([Market Data FAQ](https://docs.alpaca.markets/us/docs/market-data-faq)). Para historia ya publicada, la disponibilidad es una reconstrucción (`availability_basis="reconstructed"`), no una observación.
+
+Limitaciones: Alpaca no informa cuándo se anunció una acción corporativa, así que se usa la ex-date. El calendario es el conocido hoy: el cierre del 09/01/2025 no se sabía con meses de antelación. No hay cobertura verificada de deslistados, por lo que todo universo debe declarar su sesgo.
+
+Alpaca Basic según su documentación, sin comprobar todavía con la cuenta de Romel: historia desde 2016, 200 llamadas por minuto y SIP salvo los últimos 15 minutos ([About Market Data API](https://docs.alpaca.markets/us/docs/about-market-data-api)). Los permisos de almacenamiento y redistribución siguen sin verificar: RAW se guarda solo en `data_store/`, fuera de Git, y no se publica.

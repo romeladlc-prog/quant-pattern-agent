@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-27 — V2: contrato de datos point-in-time (#10, #11, #12)
+
+- `src/data/bar_contract.py`: `available_at`, `is_complete` y `quality_flag` por barra; feed, ajuste, ingestión y hash por conjunto; revisiones por fecha de descarga; uniones por disponibilidad que fallan ante tiempos nulos.
+- `src/data/market_calendar.py`: feriados, cierres tempranos y horario de verano con `exchange_calendars`.
+- `src/data/corporate_actions.py`: ajuste por splits y dividendos vigentes en `decision_at`, retorno total, cambios de ticker y universos con sesgo declarado.
+- `src/data/alpaca_client.py`: `adjustment="raw"` explícito, corte SIP de 16 minutos, límite de llamadas y errores con causa. Nunca cambia de feed por su cuenta.
+- `src/patterns/evidence.py`: la unión entre timeframes usa `available_at` cuando las barras lo traen. Con barras antiguas no cambia nada.
+- `validate_alpaca_access.py`: prueba de acceso real con informe sin claves ni precios. Pendiente de ejecutar con la cuenta de Romel.
+- Partes adaptadas de TalyxTerminal (Apache-2.0): `third_party/TalyxTerminal/README.md`.
+
 ## 2026-10-02 — Fase 6.1: corrección de dtype en `detect_breakouts`
 
 - `failure_bars` y `relative_volume` salen siempre como `float64` (ausente = NaN). Antes, un frame sin ningún fallo dejaba `failure_bars` como `object`/`None` y uno con fallos como `float64`/`NaN`, por lo que la comparación por prefijo de `validate_structure.py` fallaba (`None != nan`) aunque los eventos fueran idénticos. Sin cambios en la lógica de detección.

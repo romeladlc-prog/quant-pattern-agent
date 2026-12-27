@@ -1,0 +1,222 @@
+"""Corporate actions, symbol identity and explicit universes (issue #12).
+
+Three series are kept apart:
+* tradable price: RAW bars, never rewritten;
+* adjusted price: ``adjust_as_of`` rescales history with the actions effective at a
+  decision date, so a later split never changes an earlier snapshot;
+* total return: ``total_return_index`` chains forward and needs no rescaling.
+
+Alpaca gives no announcement time and no guarantee on when an action is created
+(https://docs.alpaca.markets/us/reference/corporateactions-1). ``known_at`` is
+therefore reconstructed as the start of the ex-date in New York, or our ingestion
+time when we recorded the action before that.
+
+Portions adapted from TalyxTerminal (Apache-2.0), commit
+d24906dfe47a4798a931ce7824e06b8b2844c7d5; see third_party/TalyxTerminal/README.md.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass, replace
+from datetime import date, timedelta
+
+import pandas as pd
+
+from src.data import market_calendar as mc
+from src.data.bar_contract import OHLCV, BarDataset, seal, utc
+
+ACTION_COLUMNS = ["type", "symbol", "new_symbol", "ex_date", "process_date", "split_ratio",
+                  "cash", "known_at", "known_basis", "ingested_at"]
+SPLITS = {"forward_split", "reverse_split"}
+ADJUSTABLE = SPLITS | {"cash_dividend"}
+IDENTITY = {"name_change"}
+PROCESS_LAG = timedelta(days=120)
+
+
+def normalize_actions(payload: dict, ingested_at) -> pd.DataFrame:
+    """Table from Alpaca's ``{type_plural: [items]}``; accepts dicts or SDK models.
+
+    Types that are neither splits, cash dividends nor name changes are kept with null
+    economics so ``adjust_as_of`` can refuse them instead of ignoring them.
+    """
+    ingested = utc(ingested_at, "ingested_at")
+    rows = []
+    for group, items in payload.items():
+        kind = group.removesuffix("s")
+        for item in items:
+            item = item if isinstance(item, dict) else item.model_dump()
+            effective = item.get("ex_date") or item.get("effective_date") or item.get("process_date")
+            if effective is None:
+                raise ValueError(f"Acción {kind} sin fecha efectiva.")
+            day = pd.Timestamp(effective).date()
+            start_of_day = pd.Timestamp(day, tz=mc.NY).tz_convert("UTC")
+            observed = ingested < start_of_day
+            rows.append({
+                "type": kind,
+                "symbol": item.get("symbol") or item.get("old_symbol") or
+                          item.get("source_symbol") or item.get("acquiree_symbol"),
+                "new_symbol": item.get("new_symbol"), "ex_date": day,
+                "process_date": pd.Timestamp(item["process_date"]).date() if item.get("process_date") else None,
+                "split_ratio": float(item["new_rate"]) / float(item["old_rate"]) if kind in SPLITS else None,
+                "cash": float(item["rate"]) if kind == "cash_dividend" else None,
+                "known_at": ingested if observed else start_of_day,
+                "known_basis": "observed" if observed else "reconstructed", "ingested_at": ingested})
+    frame = pd.DataFrame(rows, columns=ACTION_COLUMNS)
+    if (frame.loc[frame.type.isin(SPLITS), "split_ratio"] <= 0).any():
+        raise ValueError("Ratio de split no positivo.")
+    return frame.sort_values(["ex_date", "type", "symbol"], ignore_index=True)
+
+
+def download_actions(symbols: list[str], start: date, end: date) -> pd.DataFrame:
+    """Actions with ex-date in ``[start, end]``.
+
+    Alpaca filters by ``process_date``, which for a dividend can fall weeks after the
+    ex-date, so the query window is wider than the request.
+    """
+    from alpaca.data.historical.corporate_actions import CorporateActionsClient
+    from alpaca.data.requests import CorporateActionsRequest
+
+    from src.data.alpaca_client import _settings, access_error, throttled
+    key, secret = _settings()
+    request = CorporateActionsRequest(symbols=symbols, start=start - PROCESS_LAG, end=end + PROCESS_LAG)
+    try:
+        payload = throttled(CorporateActionsClient(key, secret)).get_corporate_actions(request).data
+    except Exception as error:
+        raise access_error(error, "No se pudieron descargar acciones corporativas") from None
+    actions = normalize_actions(payload, pd.Timestamp.now(tz="UTC"))
+    return actions.loc[actions.ex_date.map(lambda d: start <= d <= end).astype(bool)].reset_index(drop=True)
+
+
+def _effective(actions: pd.DataFrame, dataset: BarDataset, decision: pd.Timestamp) -> pd.DataFrame:
+    """Adjustable actions in effect at ``decision`` that fall inside the dataset."""
+    if dataset.meta.adjustment != "raw":
+        raise ValueError("Se parte siempre de precios RAW.")
+    if dataset.bars.empty:
+        return actions.iloc[:0]
+    first = dataset.bars.open_time.iloc[0].tz_convert(mc.NY).date()
+    today = decision.tz_convert(mc.NY).date()
+    inside = actions.loc[actions.symbol.eq(dataset.meta.symbol) & actions.known_at.le(decision) &
+                         actions.ex_date.map(lambda d: first < d <= today).astype(bool)]
+    refused = inside.loc[~inside.type.isin(ADJUSTABLE | IDENTITY)]
+    if not refused.empty:
+        listed = ", ".join(f"{r.type} {r.ex_date}" for r in refused.itertuples())
+        raise ValueError(f"Acciones sin ajuste soportado para {dataset.meta.symbol}: {listed}.")
+    inside = inside.loc[inside.type.isin(ADJUSTABLE)]
+    if inside.duplicated(["type", "ex_date", "split_ratio", "cash"]).any():
+        raise ValueError("Acciones corporativas duplicadas.")
+    mixed = inside.groupby("ex_date").type.agg(lambda t: bool(set(t) & SPLITS) and "cash_dividend" in set(t))
+    if len(mixed) and mixed.any():
+        raise ValueError("Split y dividendo con la misma ex_date: las unidades del dividendo son ambiguas.")
+    return inside
+
+
+def adjust_as_of(dataset: BarDataset, actions: pd.DataFrame, decision_at, *,
+                 dividends: bool = False) -> BarDataset:
+    """Back-adjusted copy using only actions in effect at ``decision_at``.
+
+    Bars not yet available at the decision are dropped. Dividends use the proportional
+    factor ``1 - cash / previous RAW close`` and need daily bars.
+    """
+    if dataset.meta.timeframe == "1Week":
+        raise ValueError("Ajustar 1Day y agregar después: una semana puede mezclar unidades.")
+    if dividends and dataset.meta.timeframe != "1Day":
+        raise ValueError("El ajuste por dividendos necesita barras 1Day.")
+    decision = utc(decision_at, "decision_at")
+    bars = dataset.bars.loc[dataset.bars.available_at.le(decision)].reset_index(drop=True)
+    scoped = replace(dataset, bars=bars)
+    days = bars.open_time.dt.tz_convert(mc.NY).dt.date
+    price = pd.Series(1.0, index=bars.index)
+    volume = pd.Series(1.0, index=bars.index)
+    for action in _effective(actions, scoped, decision).itertuples():
+        before = days < action.ex_date
+        if action.type in SPLITS:
+            price.loc[before] /= action.split_ratio
+            volume.loc[before] *= action.split_ratio
+        elif dividends:
+            previous = mc.sessions(days.iloc[0], action.ex_date - timedelta(days=1))[-1]
+            if days.loc[before].iloc[-1] != previous:
+                raise ValueError(f"Falta el cierre RAW de {previous}, previo al dividendo {action.ex_date}.")
+            factor = 1 - action.cash / bars.close.loc[before].iloc[-1]
+            if not 0 < factor <= 1:
+                raise ValueError(f"Dividendo {action.ex_date} incompatible con el cierre previo.")
+            price.loc[before] *= factor
+    for column in OHLCV[:4]:
+        bars[column] = bars[column] * price
+    bars["volume"] = bars["volume"] * volume
+    name = "split_dividend_asof" if dividends else "split_asof"
+    return seal(bars, replace(dataset.meta, adjustment=name, adjustment_asof=decision))
+
+
+def total_return_index(dataset: BarDataset, actions: pd.DataFrame, decision_at) -> pd.Series:
+    """Growth of 1 with dividends reinvested at the ex-date close, from RAW daily bars."""
+    if dataset.meta.timeframe != "1Day":
+        raise ValueError("El retorno total se calcula con barras 1Day.")
+    decision = utc(decision_at, "decision_at")
+    bars = dataset.bars.loc[dataset.bars.available_at.le(decision)].reset_index(drop=True)
+    scoped = _effective(actions, replace(dataset, bars=bars), decision)
+    days = bars.open_time.dt.tz_convert(mc.NY).dt.date
+    if (dataset.meta.missing_sessions and
+            scoped.ex_date.map(str).isin(dataset.meta.missing_sessions).any()):
+        raise ValueError("Falta la barra de una ex_date: el retorno total no es calculable.")
+    ratio = pd.Series(1.0, index=bars.index)
+    cash = pd.Series(0.0, index=bars.index)
+    for action in scoped.itertuples():
+        after = days.index[days >= action.ex_date]
+        if after.empty:
+            continue
+        if action.type in SPLITS:
+            ratio.loc[after[0]] *= action.split_ratio
+        else:
+            cash.loc[after[0]] += action.cash
+    growth = (bars.close * ratio + cash) / bars.close.shift(1)
+    return growth.fillna(1.0).cumprod().rename("total_return_index")
+
+
+def symbol_on(actions: pd.DataFrame, current_symbol: str, day: date) -> str:
+    """Ticker used on ``day`` by the company that trades as ``current_symbol`` now.
+
+    Tickers are reused. If on ``day`` the result belonged to a company that later
+    renamed itself, this raises instead of mixing two companies.
+    """
+    changes = actions.loc[actions.type.eq("name_change") & actions.symbol.ne(actions.new_symbol)]
+    later = changes.loc[changes.ex_date.map(lambda d: d > day).astype(bool)]
+    symbol, chain = current_symbol, set()
+    for change in later.sort_values("ex_date", ascending=False).itertuples():
+        if change.new_symbol == symbol:
+            symbol = change.symbol
+            chain.add(change.Index)
+    others = later.loc[later.symbol.eq(symbol) & ~later.index.isin(chain)]
+    if not others.empty:
+        raise ValueError(f"{symbol} pertenecía el {day} a la empresa que hoy es {others.new_symbol.iloc[0]}.")
+    return symbol
+
+
+@dataclass(frozen=True)
+class Member:
+    symbol: str
+    valid_from: date
+    valid_to: date | None = None
+    sector: str | None = None
+
+
+@dataclass(frozen=True)
+class Universe:
+    """A named cohort with dated membership and a mandatory statement of its bias.
+
+    ``point_in_time`` is True only if membership was recorded at the time, delisted
+    companies included. A list picked today is a cohort: results do not generalize.
+    """
+    name: str
+    members: tuple[Member, ...]
+    point_in_time: bool
+    bias_statement: str
+
+    def __post_init__(self):
+        if not self.bias_statement.strip():
+            raise ValueError("Todo universo debe declarar su sesgo de selección o supervivencia.")
+        if any(m.valid_to is not None and m.valid_to <= m.valid_from for m in self.members):
+            raise ValueError("valid_to debe ser posterior a valid_from.")
+
+    def members_on(self, day: date) -> tuple[str, ...]:
+        """Symbols in the cohort on ``day``; ``valid_to`` is exclusive."""
+        return tuple(sorted({m.symbol for m in self.members if m.valid_from <= day and
+                             (m.valid_to is None or day < m.valid_to)}))
