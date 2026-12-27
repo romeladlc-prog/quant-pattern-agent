@@ -12,8 +12,8 @@ Corte: 27/12/2026 UTC (26/12 en Lima). Lo edita solo el coordinador. GitHub prev
 
 | PR abierto | Contenido | Le falta |
 |---|---|---|
-| #29 | Descarga completa de acciones corporativas y tipos estables (`8117eff`, `f904840`) | Combinar main, auditoría y aprobación de Romel |
-| #31 | Protocolo de pronósticos AC-06/2 | Combinar main, cambiar la base a main, auditoría y aprobación de Romel |
+| #29, en `f904840` | Corrige E1 (abajo). Conforme; con main pasan 273 pruebas | Aprobación de Romel |
+| #31 | Protocolo de pronósticos AC-06/2 | Cambiar la base a main y aprobación de Romel. Conforme en `56ada98` |
 
 ## Frentes activos
 
@@ -30,7 +30,9 @@ Modelos comprobados el 27/12/2026: el alias `opus` ejecuta `claude-opus-5-6` y `
 
 ## Bloqueantes
 
-- [Auditoría independiente](https://github.com/romeladlc-prog/quant-pattern-agent/issues/8#issuecomment-8108457833): sin hallazgos medios abiertos sobre el código.
+- **E1, en main:** `download_actions` pierde acciones corporativas, splits incluidos, si la consulta supera 1000 registros. Hasta fusionar #29, no usar main para ajustar muchos activos a la vez.
+- E2, visor: rechaza series con `capital_gains_distribution`. Falla de forma segura; se corrige en un PR nuevo.
+- [Auditoría independiente](https://github.com/romeladlc-prog/quant-pattern-agent/issues/8#issuecomment-8109082069): dio por conforme #34 y lo retiró por E1 cuando ya estaba fusionado.
 - Cada fusión nueva necesita la aprobación de Romel; la del 27/12 cubría solo #34.
 - Regímenes: reproducibles con datos reales, pero la etiqueta puede cambiar de significado al reajustar (#13). HMM2 y Markov2 quedan solo como descripción.
 - Un `ALPACA_DATA_FEED=iex` guardado en `.env` prevalece sobre SIP. Conviene revisarlo en el equipo de Romel.
