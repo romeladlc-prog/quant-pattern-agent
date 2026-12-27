@@ -1,0 +1,195 @@
+"""Build one viewer snapshot from the existing engine. No new model here.
+
+Values come from ``run_pattern_engine``; this module only renames, aligns and
+stamps them. The expanding distribution of returns is the single statistic
+computed here, with pandas, because the engine has no equivalent per-bar output.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+
+import numpy as np
+import pandas as pd
+
+from src.features.statistical_features import calculate_statistical_features
+from src.models.model_status import model_status
+from src.patterns import QuantContextConfig, run_pattern_engine
+from src.patterns.base import clean
+from src.patterns.config import COMPONENTS
+from src.patterns.evidence import bar_close_times, complete_bars
+from src.structure.swings import confirmed_swings
+from src.structure.trend_structure import classify_swings
+
+from . import fixtures
+from .contract import SCHEMA_VERSION, TIMEFRAMES, validate_snapshot
+
+MIN_BARS = 60
+QUANT = {"1Day": QuantContextConfig()}
+INTRADAY_QUANT = QuantContextConfig(min_train=150, refit_every=42)
+
+# name: (evidence column, label, unit, status, pane, producer)
+SERIES = {
+    "mean_20": ("rolling_mean_20", "Media 20", "price", "descriptive", "price", "features"),
+    "kalman_level": ("kalman_level", "Nivel Kalman", "price", "descriptive", "price", "kalman_local_level"),
+    "support": ("nearest_support", "Soporte as-of", "price", "descriptive", "price", "levels"),
+    "resistance": ("nearest_resistance", "Resistencia as-of", "price", "descriptive", "price", "levels"),
+    "hmm_p_high": ("hmm_p_high", "HMM2 P(alta vol.)", "probability_of_state", "descriptive", "regime", "hmm2"),
+    "markov_p_high": ("markov_p_high", "Markov2 P(alta vol.)", "probability_of_state", "descriptive", "regime", "markov2"),
+    "garch_vol": ("garch_vol", "Volatilidad GARCH", "log_return_per_bar", "descriptive", "volatility", "garch"),
+    "realized_vol_20": ("realized_volatility_20", "Vol. realizada 20 (suma)", "log_return_20_bars", "descriptive", "lab", "features"),
+    "atr_14": ("atr", "ATR 14", "price", "descriptive", "lab", "features"),
+    "log_return": ("log_return", "Retorno logarítmico", "log_return_per_bar", "observed", "lab", "features"),
+    "zscore_20": ("zscore_20", "Z-score 20", "std", "descriptive", "lab", "features"),
+    "momentum_20": ("momentum_20", "Momentum 20", "ratio", "descriptive", "lab", "features"),
+    "hurst": ("hurst", "Hurst", "index", "descriptive", "lab", "hurst"),
+    "permutation_entropy": ("permutation_entropy", "Entropía de permutación", "index", "descriptive", "lab", "permutation_entropy"),
+    "relative_return_20": ("relative_return_20", "Retorno relativo 20", "ratio", "descriptive", "lab", "relative_strength"),
+    "structural_state": ("structural_state", "Estructura", "category", "descriptive", "state", "structure"),
+    "structure_4h": ("h4_structural_state", "Estructura 4H", "category", "descriptive", "state", "structure"),
+    "structure_1d": ("d1_structural_state", "Estructura 1D", "category", "descriptive", "state", "structure"),
+    "structure_1w": ("w1_structural_state", "Estructura 1W", "category", "descriptive", "state", "structure"),
+}
+FEATURES = {"skew_20": ("rolling_skew_20", "Asimetría 20"), "kurtosis_20": ("rolling_kurtosis_20", "Curtosis exc. 20"),
+            "autocorr_lag1": ("autocorr_lag1", "Autocorrelación rezago 1"),
+            "autocorr_lag5": ("autocorr_lag5", "Autocorrelación rezago 5"),
+            "drawdown": ("drawdown", "Caída desde máximo")}
+
+
+class SnapshotError(Exception):
+    """A request the service cannot answer; ``code`` is part of the API."""
+
+    def __init__(self, code: str, message: str, status: int):
+        super().__init__(message)
+        self.code, self.message, self.status = code, message, status
+
+    def __reduce__(self):  # the worker pool pickles it
+        return type(self), (self.code, self.message, self.status)
+
+
+def _epoch(stamps) -> list[int]:
+    return [int(pd.Timestamp(s).timestamp()) for s in stamps]
+
+
+def _values(column: pd.Series) -> list:
+    out = []
+    for value in column.tolist():
+        value = clean(value)
+        if isinstance(value, float):
+            value = float(f"{value:.10g}") if np.isfinite(value) else None
+        out.append(value)
+    return out
+
+
+def _series(label, unit, status, pane, producer, values) -> dict:
+    if all(v is None for v in values):
+        status = "not_evaluable"
+    return {"label": label, "unit": unit, "status": status, "pane": pane, "producer": producer,
+            "values": values}
+
+
+def _expanding(returns: pd.Series) -> dict:
+    """Distribution of all returns known at each bar; never uses later bars."""
+    window = returns.expanding(min_periods=MIN_BARS)
+    stats = {"mean": window.mean(), "std": window.std(ddof=1), "skew": window.skew(), "kurtosis": window.kurt()}
+    stats |= {f"q{int(q*100):02d}": window.quantile(q) for q in (.05, .25, .5, .75, .95)}
+    return {f"dist_{k}": _series(f"Distribución {k}", "log_return_per_bar" if k not in ("skew", "kurtosis") else "index",
+                                 "descriptive", "distribution", "expanding", _values(v)) for k, v in stats.items()}
+
+
+def _patterns(results, known: list[int]) -> list[dict]:
+    """One entry per episode with its history of changes. The history, not the
+    final state, is what the client may show at an earlier decision_at."""
+    episodes: dict[tuple, dict] = {}
+    for r in results:
+        if r.episode_id is None:
+            continue
+        step = {"state": r.state, "closed": r.invalidated_at is not None or r.expired_at is not None,
+                "score": r.score, "components": {c: getattr(r, f"score_{c}") for c in COMPONENTS},
+                "evidence_for": r.evidence_for, "evidence_against": r.evidence_against,
+                "required_missing": r.required_conditions_missing,
+                "not_evaluable": next((n.split(":", 1)[1].split(",") for n in r.notes
+                                       if n.startswith("not_evaluable:")), []),
+                "subtype": r.subtype}
+        entry = episodes.setdefault((r.pattern_name, r.episode_id), {
+            "id": f"{r.pattern_name}#{r.episode_id}", "name": r.pattern_name, "family": r.pattern_family,
+            "direction": r.direction, "score_kind": r.score_kind, "status": "descriptive",
+            "detected_bar": r.bar_index, "detected_at": known[r.bar_index], "timeline": []})
+        last = entry["timeline"][-1] if entry["timeline"] else None
+        if last is None or any(last[k] != v for k, v in step.items()):
+            entry["timeline"].append({"bar": r.bar_index, "known_at": known[r.bar_index], **step})
+    return sorted(episodes.values(), key=lambda e: (e["detected_bar"], e["name"]))
+
+
+def _digest(payload) -> str:
+    text = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    return hashlib.sha256(text.encode()).hexdigest()
+
+
+def build_snapshot(ticker: str, timeframe: str, source: pd.DataFrame, *, as_of: pd.Timestamp,
+                   benchmark: pd.DataFrame | None,
+                   context_bars: dict[str, pd.DataFrame], context: dict) -> dict:
+    """``source`` and the other frames must already be limited to ``as_of``.
+
+    ``source`` needs an ``available_at`` column: it is read, never derived here.
+    """
+    bars = complete_bars(source)
+    if len(bars) < MIN_BARS:
+        raise SnapshotError("insufficient_history", f"{len(bars)} barras completas; se requieren {MIN_BARS}.", 422)
+    run = run_pattern_engine(ticker, timeframe, bars, benchmark=benchmark, context_bars=context_bars,
+                             quant_config=QUANT.get(timeframe, INTRADAY_QUANT))
+    frame = run.evidence
+    closes = bar_close_times(bars, timeframe)
+    known = _epoch(bars.available_at)
+    columns = {name: _values(bars[name].astype(float)) for name in ("open", "high", "low", "close", "volume")}
+    series = {}
+    for name, (column, *meta) in SERIES.items():
+        values = _values(frame[column]) if column in frame else [None]*len(bars)
+        series[name] = _series(*meta, values)
+    features = calculate_statistical_features(bars)
+    for name, (column, label) in FEATURES.items():
+        series[name] = _series(label, "index" if name != "drawdown" else "ratio", "descriptive", "lab",
+                               "features", _values(features[column]))
+    series |= _expanding(frame.log_return)
+    opened = _epoch(bars.timestamp)
+    swings = classify_swings(confirmed_swings(bars))
+    models = {s["producer"] for s in series.values()} & {"kalman_local_level", "hmm2", "markov2", "garch",
+                                                         "hurst", "permutation_entropy"}
+    payload = {
+        "schema_version": SCHEMA_VERSION,
+        "context": {"ticker": ticker, "timeframe": timeframe, "as_of": int(as_of.timestamp()), **context},
+        "data_status": {"state": "synthetic" if context["is_synthetic"] else "current",
+                        "last_available_at": known[-1], "complete_bars": len(bars),
+                        "partial_bars_excluded": len(source)-len(bars)},
+        "bars": {"open_time": opened, "close_time": _epoch(closes), "available_at": known, **columns},
+        "series": series,
+        "swings": [{"open_time": opened[s.bar_index], "known_at": known[s.confirmation_index],
+                    "kind": s.type, "price": float(s.price_level), "label": clean(s.structure_label)}
+                   for s in swings.itertuples()],
+        "patterns": _patterns(run.results, known),
+        "models": {name: model_status(name).as_dict() for name in sorted(models)},
+        "warnings": list(run.meta.get("quant_attrs", {}).get("warnings", [])),
+    }
+    payload["content_hash"] = _digest(payload["bars"])
+    payload["snapshot_id"] = _digest(payload)
+    return validate_snapshot(payload)
+
+
+def synthetic_snapshot(ticker: str, timeframe: str, as_of: pd.Timestamp | None = None) -> dict:
+    """Recompute everything from inputs published by ``as_of``."""
+    if ticker not in fixtures.TICKERS or timeframe not in TIMEFRAMES:
+        raise SnapshotError("unknown_context", f"No hay fixture para {ticker} {timeframe}.", 404)
+    end = fixtures.last_available_at()
+    stamp = end if as_of is None else as_of
+    if stamp > end:
+        raise SnapshotError("as_of_out_of_range", f"El último dato sintético es de {end.isoformat()}.", 422)
+    inputs = fixtures.load(ticker, stamp)
+    if timeframe not in inputs.bars:
+        raise SnapshotError("insufficient_history", "No hay barras publicadas en esa fecha.", 422)
+    others = {tf: frame for tf, frame in inputs.bars.items() if tf != timeframe}
+    return build_snapshot(
+        ticker, timeframe, inputs.bars[timeframe], as_of=stamp,
+        benchmark=inputs.benchmark.get(timeframe), context_bars=others,
+        context={"session": "regular", "feed": "synthetic", "adjustment": "none", "source": "fixture",
+                 "currency": "USD", "is_synthetic": True, "calendar": "weekdays_no_holidays",
+                 "availability_basis": "reconstructed", "data_version": fixtures.VERSION})

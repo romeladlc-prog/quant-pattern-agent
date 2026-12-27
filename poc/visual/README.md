@@ -1,11 +1,36 @@
-# POC visual de Quant V2 (#20)
+# Visor de Quant V2 (#20)
 
-Experimental y aislado. No conecta con Alpaca, no expone claves, no sustituye app.py ni el motor científico. Usa fixtures deterministas NVDA/AMD, 1D/1H (fechas artificiales, no sesiones reales) y 1000/10000 barras; velas, volumen, media móvil causal, replay paso a paso, nivel horizontal y línea de tendencia guardados localmente por contexto, ocho rutas visuales (solo resumen implementado). Dibujos desactivados/ocultos durante replay para impedir contaminación por anotaciones retrospectivas. No es una prueba causal del backend.
+Visor local de solo lectura sobre el motor actual de Quant. Los datos son sintéticos: los precios de NVDA y AMD son inventados. No conecta con Alpaca ni sustituye a `app.py`.
 
-Desde poc/visual, con Node 22.12+: npm test (sin instalar dependencias), npm install --ignore-scripts --no-audit --no-fund, npm run dev (localhost), npm run build. Dependencias directas fijadas; lockfile reproducible y revisión transitiva/licencias pendientes antes de integración. Sin CDN ni peticiones de datos durante la ejecución. No usar como terminal real.
+## Usarlo
 
-## Procedencia
+Con Python 3.12 y Node 22.12 o posterior, desde la raíz del repositorio:
 
-src/vendor/replay.ts y src/vendor/drawingEngine.ts copiados sin modificaciones de OpenTerminalUI, commit 6800518578528e28a1849773d079f7ae5406662a, frontend/src/shared/chart/; MIT original en licenses/OpenTerminalUI-MIT.txt. Lightweight Charts 5.1.0 como dependencia Apache-2.0, atribución visible. Código de integración nuevo; no se importaron logos, fuentes, datos, backend, trading ni binarios de terceros. Verificar avisos/licencias transitivas antes de redistribuir build.
+```
+pip install -r requirements-viewer.txt
+npm --prefix poc/visual ci --ignore-scripts
+npm --prefix poc/visual run build
+python -m src.viewer.api
+```
 
-Pendientes: prueba interactiva real en navegador, benchmark, Fibonacci, sync multipanel, API/snapshot, overlay de modelos existentes, controles de calendario y disponibilidad, revisión independiente. No existe GO de fusión. Codex continúa sobre esta rama o candidata sucesora sin perder cambios.
+Abre http://127.0.0.1:8765. La primera vez el motor tarda cerca de un minuto en calcular los ocho contextos.
+
+## Qué hay
+
+- Resumen, Estructuras y patrones, y Laboratorio estadístico funcionan. Las otras cinco vistas dicen de qué issue dependen y no muestran resultados.
+- El replay oculta todo lo publicado después de la fecha elegida, incluidos los dibujos hechos más tarde.
+- Doce herramientas de dibujo, entre ellas retroceso y extensión de Fibonacci, con ratón o teclado. Se guardan en el navegador, por activo.
+
+El formato de los datos está en [docs/VIEWER_CONTRACT.md](../../docs/VIEWER_CONTRACT.md). La procedencia del código reutilizado está en [docs/V2_REUSE_POC.md](../../docs/V2_REUSE_POC.md) y, archivo por archivo, en `vendor-manifest.json`.
+
+## Pruebas
+
+Desde `poc/visual`:
+
+| Orden | Comprueba |
+|---|---|
+| `npm run typecheck` y `npm test` | tipos, pruebas propias y pruebas heredadas de los repositorios de origen |
+| `npm run vendor:check` | que las copias literales no cambiaron |
+| `npm run licenses` | licencias de todas las dependencias y avisos al día |
+| `npm run e2e` | el visor en Chromium con la API real; requiere `npm run build`. `PYTHON` indica el intérprete |
+| `npm run bench` | velocidad con 1.000 y 10.000 barras; requiere `npm run build` |
