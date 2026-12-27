@@ -16,7 +16,7 @@ def test_decisions_are_encoded():
         assert not status.stable_for_current_use
     assert model_status("har_rv").role == "benchmark_volatility"
     for name in ("hmm2", "markov2"):
-        assert model_status(name).stable_for_current_use and model_status(name).warning
+        assert not model_status(name).stable_for_current_use and model_status(name).warning
     for name in ("hmm3", "markov3"):
         status = model_status(name)
         assert status.experimental and status.warning == "unstable_across_assets"
@@ -34,7 +34,8 @@ def test_future_layers_cannot_pick_benchmarks_or_experimental():
     assert validated_models("volatility_forecast") == allowed_models("volatility_forecast") == []
     assert allowed_models("volatility_description") == ["garch"]
     assert "hmm3" not in allowed_models("regime_description")
-    assert set(validated_models("regime_description")) == {"hmm2", "markov2"}
+    assert validated_models("regime_description") == []
+    assert allowed_models("regime_description") == ["hmm2", "markov2"]
     with pytest.raises(KeyError):
         model_status("lstm")
 
@@ -59,7 +60,7 @@ def test_three_state_hmm_runs_with_experimental_status():
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         two = fit_hmm_regimes(features, features, n_states=2)
-    assert two["model_status"]["stable_for_current_use"]
+    assert not two["model_status"]["experimental"]
 
 
 def test_fit_outputs_carry_status():

@@ -129,3 +129,21 @@ def test_engine_results_invariant_with_fred_csv_macro():
     reports = prefix_check(full, prefix, [60, 100])
     assert [r["compared"] for r in reports] == [61*14, 101*14]
     assert {r.external_context["macro_status"] for r in full.results} == {"not_yet_available"}
+
+
+def test_fred_is_never_asked_for_its_future(monkeypatch):
+    from src.context import liquidity
+    evening = pd.Timestamp("2026-12-27T01:30:00Z")  # still 26 December in St. Louis
+    assert liquidity._fred_today(evening) == "2026-12-26"
+    assert liquidity._fred_today(pd.Timestamp("2026-07-01T04:59:00Z")) == "2026-06-30"
+    assert liquidity._fred_today(pd.Timestamp("2026-07-01T05:01:00Z")) == "2026-07-01"
+    sent = {}
+
+    class Reply:
+        def json(self):
+            return {"observations": [{"date": "2026-12-16", "realtime_start": "2026-12-17", "value": "5.0"}]}
+    monkeypatch.setattr(liquidity, "_fred_today", lambda: "2026-12-26")
+    monkeypatch.setattr(liquidity, "_fred_get", lambda url, params, *a: sent.update(params) or Reply())
+    frame = liquidity.fetch_fred_series("fed_assets", "2026-01-01", api_key="x")
+    assert sent["realtime_end"] == "2026-12-26"
+    assert frame.asof_safe.all() and (frame.available_at > frame.release_date).all()

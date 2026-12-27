@@ -130,8 +130,8 @@ def build_quant_context(bars: pd.DataFrame, config: QuantContextConfig | None = 
     """Per-bar quant context aligned to ``bars`` positions (RangeIndex)."""
     cfg = config or QuantContextConfig()
     for name in ("hmm2", "markov2"):
-        if name not in validated_models("regime_description"):
-            raise RuntimeError(f"{name} is not validated for regime_description")
+        if name not in allowed_models("regime_description"):
+            raise RuntimeError(f"{name} is not allowed for regime_description")
     if "kalman_local_level" not in validated_models("level") or \
             "garch" not in allowed_models("volatility_description"):
         raise RuntimeError("Kalman local level / GARCH not allowed")

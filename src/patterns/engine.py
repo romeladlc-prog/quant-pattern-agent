@@ -21,7 +21,7 @@ import pandas as pd
 
 from .base import PatternResult, clean
 from .breakout import BreakoutDetector, FailedBreakoutDetector
-from .config import HIGHER_TIMEFRAME, TIMEFRAME_PREFIX
+from .config import HIGHER_TIMEFRAME, THRESHOLDS, TIMEFRAME_PREFIX
 from .divergence import DivergenceDetector
 from .evidence import MTF_COLUMNS, attach_empty_timeframe, attach_timeframe, bar_close_times, \
     build_evidence, complete_bars
@@ -49,7 +49,7 @@ EVENT_COLUMNS = ["ticker", "timeframe", "pattern", "pattern_family", "direction"
                  "score_structure", "score_volatility", "score_regime", "score_context",
                  "score_momentum", "regime", "volatility", "level_asof_timestamp",
                  "key_evidence_for", "key_evidence_against", "final_evidence_for",
-                 "final_evidence_against", "details"]
+                 "final_evidence_against", "crosses_refit", "details"]
 
 
 @dataclass
@@ -184,7 +184,12 @@ def episode_table(results: list[PatternResult]) -> pd.DataFrame:
 
     ``is_open`` episodes have not closed by the last bar; their final state can
     still change with later data and must be treated as provisional.
+    ``crosses_refit``: the quant models were refit during the episode or in the
+    bars its confirmation streak can reach back to, so the regime may have been
+    judged with two parameter sets. It marks exposure, not an error.
     """
+    fits = {(r.pattern_name, r.bar_index): r.regime_context.get("quant_fit_index") for r in results}
+    reach = int(THRESHOLDS["regime_confirm_bars"]) - 1
     episodes: dict[tuple, list[PatternResult]] = {}
     for result in results:
         if result.episode_id is not None:
@@ -211,6 +216,8 @@ def episode_table(results: list[PatternResult]) -> pd.DataFrame:
             "key_evidence_against": ";".join(first.evidence_against),
             "final_evidence_for": ";".join(last.evidence_for),
             "final_evidence_against": ";".join(last.evidence_against),
+            "crosses_refit": len({fits.get((first.pattern_name, i)) for i in range(
+                max(0, first.bar_index - reach), last.bar_index + 1)}) > 1,
             "details": json.dumps(last.details, default=str, sort_keys=True)})
     return pd.DataFrame(rows, columns=EVENT_COLUMNS)
 
