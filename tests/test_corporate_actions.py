@@ -116,3 +116,12 @@ def test_capital_gains_block_total_return_but_not_a_split_adjustment():
         total_return_index(raw, actions, LATE)
     with pytest.raises(ValueError, match="símbolo"):
         normalize_actions({"reorganizations": [{"process_date": "2025-03-12"}]}, LATE)
+
+
+def test_missing_fields_have_one_representation_whatever_the_answer_holds():
+    rename = {"old_symbol": "A", "new_symbol": "B", "process_date": "2025-03-12"}
+    alone = normalize_actions({"cash_dividends": [DIVIDEND]}, LATE)
+    mixed = normalize_actions({"cash_dividends": [DIVIDEND], "forward_splits": [SPLIT], "name_changes": [rename]}, LATE)
+    for frame in (alone, mixed, normalize_actions({}, LATE)):
+        assert frame.dtypes[["split_ratio", "cash", "new_symbol"]].astype(str).tolist() == ["float64", "float64", "object"]
+    assert alone.new_symbol.iloc[0] is None and mixed.loc[mixed.type.eq("cash_dividend"), "new_symbol"].iloc[0] is None

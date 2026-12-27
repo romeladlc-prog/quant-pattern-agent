@@ -66,6 +66,9 @@ def normalize_actions(payload: dict, ingested_at) -> pd.DataFrame:
                 "known_at": ingested if observed else start_of_day,
                 "known_basis": "observed" if observed else "reconstructed", "ingested_at": ingested})
     frame = pd.DataFrame(rows, columns=ACTION_COLUMNS)
+    # Same types whatever the answer holds: numbers absent as NaN, symbols absent as None.
+    frame = frame.astype({"split_ratio": "float64", "cash": "float64", "new_symbol": object})
+    frame["new_symbol"] = frame.new_symbol.where(frame.new_symbol.notna(), None)
     if (frame.loc[frame.type.isin(SPLITS), "split_ratio"] <= 0).any():
         raise ValueError("Ratio de split no positivo.")
     return frame.sort_values(["ex_date", "type", "symbol"], ignore_index=True)
