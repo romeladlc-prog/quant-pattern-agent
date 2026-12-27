@@ -78,3 +78,44 @@ python validate_forecasts_extended.py --csv-dir <datos> --jobs 8 --out <salida>
 Una sola ejecución. `protocol.json` se escribe antes de calcular, con los hash de los datos. La carpeta de salida no puede existir. Un fallo técnico permite repetir solo si se corrige el código, y se informa.
 
 **Comprobación previa:** en series simuladas con dos niveles de volatilidad, donde GARCH debe ganar a EWMA, el estudio lo detecta. En los retornos simulados, sin nada que predecir, no encuentra ningún candidato.
+
+## Resultado (27/12/2026)
+
+Una sola ejecución, commit `56ada98`, protocolo `8394cefcca10`, 34 activos, ninguno excluido, 2693 sesiones. Última etiqueta: 2026-09-16.
+
+**Ningún modelo de volatilidad supera a EWMA y ningún modelo de retorno supera a predecir cero, según las reglas fijadas.** Los únicos candidatos son EWMA frente a la persistencia, a 5 y 10 sesiones.
+
+Volatilidad frente a EWMA, periodo principal. Una diferencia negativa favorece al modelo:
+
+| Horizonte | Modelo | Diferencia de QLIKE | IC 99 % | p de Holm | Activos a favor |
+|---|---|---|---|---|---|
+| 1 | GARCH | −0.016 | −0.072 a 0.040 | 1 | 59 % |
+| 1 | EGARCH | −0.021 | −0.074 a 0.031 | 1 | 82 % |
+| 5 | GARCH | −0.043 | −0.098 a 0.013 | 0.51 | 82 % |
+| 5 | GJR-GARCH | −0.038 | −0.099 a 0.023 | 0.83 | 85 % |
+| 10 | GARCH | −0.055 | −0.128 a 0.018 | 0.52 | 82 % |
+| 10 | GJR-GARCH | −0.049 | −0.124 a 0.026 | 0.83 | 82 % |
+| 20 | GARCH | −0.091 | −0.232 a 0.051 | 0.83 | 85 % |
+| 20 | GJR-GARCH | −0.078 | −0.199 a 0.042 | 0.83 | 88 % |
+
+HAR (en todos los plazos) y GJR-GARCH a 1 sesión tampoco superan a EWMA (p de Holm 1).
+
+EWMA frente a la persistencia de 20 sesiones, periodo principal:
+
+| Horizonte | Diferencia de QLIKE | IC 99 % | p de Holm | Asimetría | Activos a favor | Candidato |
+|---|---|---|---|---|---|---|
+| 1 | −0.056 | −0.111 a −0.002 | 0.016 | −3.3 | 94 % | No: indicio |
+| 5 | −0.066 | −0.105 a −0.027 | 0.0006 | 0.2 | 100 % | **Sí** |
+| 10 | −0.072 | −0.117 a −0.028 | 0.0006 | 1.2 | 100 % | **Sí** |
+| 20 | −0.065 | −0.158 a 0.028 | 0.058 | 12.2 | 100 % | No |
+
+- **Retornos:** el p de Holm es 1 en las 16 comparaciones, en el periodo principal.
+- **GARCH en el periodo reciente:** a 5, 10 y 20 sesiones su pérdida es menor que la de EWMA con p de Holm menor que 0.01; también GJR-GARCH a 10 y 20. Es una pista, no una prueba: ese periodo no decide, parte de él ya se había puntuado y el principal no lo confirma.
+- **Pronósticos inutilizables:** EGARCH 0.76 %, la mayoría en TLT y en 2018; HAR menos del 0.2 %, sobre todo en abril de 2020; el resto, ninguno.
+- Los intervalos no están corregidos por comparaciones múltiples; los p de Holm sí.
+
+**Qué significa.** EWMA es la referencia simple que hay que superar. GARCH y EGARCH siguen como candidatos sin validar y `model_status` no cambia. "Sin diferencia clara" no demuestra que GARCH y EWMA sean iguales.
+
+**Prueba final.** Con el mismo mínimo de este protocolo, todavía no es posible: entre el 2026-09-18 y hoy hay unas 70 sesiones selladas, unas 14 decisiones, y hacen falta 30 fechas independientes. A 5 sesiones eso exige unas 150 sesiones, hacia finales de abril de 2027; a 10, el doble, hacia finales de noviembre de 2027. Las etiquetas siguen selladas.
+
+**Desviación.** `decisions.csv` trae 36 filas en vez de 33. Cuando ningún ajuste EGARCH convergía, el código añadía también filas a 5, 10 y 20 sesiones, que el protocolo no evalúa (14 casos, TLT e IWM). Quitarlas no cambia ninguna cifra, lectura ni candidato. Corregido después del resultado; no se repitió la ejecución.

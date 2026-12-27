@@ -88,22 +88,22 @@ def arch_forecasts(returns: pd.Series, horizons, seed: int = 42, robust: bool = 
         fits = fit_arch_families(returns)
         out = {}
         for name in ARCH_NAMES:
+            one_step = robust and name == "EGARCH"
+            wanted = [h for h in horizons if h == 1 or not one_step]
             if name not in fits:
-                out[name] = _failed(horizons, "no converged fit")
+                out[name] = _failed(wanted, "no converged fit")
                 continue
             fit = fits[name]
             result = fit["result"]
-            one_step = robust and name == "EGARCH"
             options = {} if name != "EGARCH" or robust else {
                 "method": "simulation", "simulations": EGARCH_SIMULATIONS,
                 "rng": _seeded_shocks(result, seed)}
             path = result.forecast(horizon=1 if one_step else max(horizons),
                                    **options).variance.iloc[-1].to_numpy()
             mu = float(result.params["mu"])
-            values = {h: float(path[:h].sum() + h*mu**2)/10000 for h in horizons
-                      if h == 1 or not one_step}
+            values = {h: float(path[:h].sum() + h*mu**2)/10000 for h in wanted}
             if not all(np.isfinite(v) and v > 0 for v in values.values()):
-                out[name] = _failed(horizons, "non-finite forecast")
+                out[name] = _failed(wanted, "non-finite forecast")
                 continue
             p = result.params
             persistence = float(p["beta[1]"] if name == "EGARCH" else

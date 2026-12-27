@@ -33,6 +33,8 @@ def test_robust_mode_keeps_egarch_to_one_step_and_counts_failures(monkeypatch):
     rows = forecast_records("S", close_from(r), cfg, returns_too=False)
     garch = rows.loc[rows.model.eq("GARCH") & rows.target.eq("variance")]
     assert garch.status.eq("fallback").all() and garch.forecast.notna().all()
+    egarch = rows.loc[rows.model.eq("EGARCH") & rows.target.eq("variance")]
+    assert len(egarch) and egarch.horizon.eq(1).all()  # a failed fit adds no other horizon
 
 
 def test_a_failed_return_fit_predicts_zero_and_keeps_the_date(monkeypatch):

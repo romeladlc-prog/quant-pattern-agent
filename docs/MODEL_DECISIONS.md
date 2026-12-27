@@ -5,7 +5,7 @@ Decisiones tomadas con el audit de Fase 4.1 sobre 756 fechas comunes de ARM, NVD
 | Componente | Decisión | Evidencia o límite |
 |---|---|---|
 | AutoReg y ARIMA | `benchmark_only=true`; mantener código. | Cada uno mejoró el RMSE de retorno cero en 2/5 activos; no hubo ventaja estable. ARIMA usó grid reducido p,q=0..2 en walk-forward. |
-| GARCH | Candidato, **no validado para pronosticar** (#14, 27/12/2026). El Pattern Engine lo usa solo para describir la volatilidad actual. | Sin ventaja concluyente sobre persistencia ni EWMA con datos reales. El RMSE 0.00490 de 4.1 medía volatilidad casi toda ya conocida y no permite elegir modelo. |
+| GARCH | Candidato, **no validado para pronosticar** (#14, 27/12/2026). El Pattern Engine lo usa solo para describir la volatilidad actual. | Sin ventaja concluyente sobre EWMA en 34 activos desde 2016 ([AC-06/2](PROTOCOLO_AC06_2.md)). El RMSE 0.00490 de 4.1 medía volatilidad casi toda ya conocida y no permite elegir modelo. |
 | EGARCH | Candidato, **no validado para pronosticar** (#14). | Pronósticos absurdos o fallidos en NVDA y AVGO en 2024. El RMSE 0.00506 de 4.1 tiene el mismo problema. |
 | GJR-GARCH | Posible redundancia; no eliminar aún. | Resultados próximos a GARCH en muchos folds, con un fallo de ajuste en AVGO. |
 | HAR-RV | Benchmark de volatilidad. | RMSE promedio 0.00806 en 4.1, no comparable: las familias ARCH recibieron 19 retornos conocidos y HAR-RV no. |
