@@ -15,7 +15,7 @@
 ## Ejecución
 - Coordinador reserva issues, delimita archivos y dependencias; especialistas autónomos, ramas/worktrees aislados. No activar roles sin tareas ejecutables.
 - Scripts deterministas para búsquedas, hashes, CI, conteos y estados; Haiku extrae contexto con rutas/líneas/SHA. Opus contrasta fuentes críticas.
-- Buscar, evaluar, reutilizar, adaptar, validar e integrar. OpenTerminalUI visual, Talyx controles temporales, Qlib opcional; conservar licencias y revisar dependencias.
+- **Prioridad OWNER: reutilización efectiva antes de programar desde cero.** Ejecutar primero docs/ARRANQUE_REUTILIZACION.md. Aprovechar código, pruebas, arquitectura y conocimiento ya evaluados; justificar cada desarrollo propio frente a una alternativa existente. Conservar licencias, procedencia y revisar dependencias. No limitarse a otro informe.
 - Dos frentes iniciales: datos/ciencia I0 y visor I1 con fixtures. Una API/snapshot y una candidata integrada por entrega. ML no bloquea I1.
 - Prohibido leakage, inventar estadísticas, confundir score con probabilidad o presentar fixtures como datos reales.
 - El autor no aprueba su propio trabajo. Revisión científica y calidad por separado; evidencia exacta por SHA. No relajar pruebas.

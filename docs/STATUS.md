@@ -9,4 +9,4 @@ Corte documental 26/12/2026. Actualizar tras verificar GitHub; no es monitor en 
 - #28: b6f79a300b68ce392ec11ebf5e4d5ce58b992ed5, rama feat/v2-reuse-poc. Borrador. CI general 100 pruebas, 5 subtests y 4/4 sintéticas; CI POC 8 Python (incluidas en las generales), 3 frontend y build. Evidencias runs 51693427937 y 51693427964. No certifica navegador, datos reales ni integración.
 - Primer incremento: #9–#13 y #20 en paralelo; #16 después de contrato temporal. Qlib #22/#24 diferido hasta datos aptos.
 - Bloqueantes: revisión independiente G0, acceso SIP de cuenta real, causalidad real, calendario/ajustes, navegador, lock/SBOM y contratos.
-- Próxima acción: iniciar coordinador en Claude Code, verificar acceso y modelos, reservar tareas y producir evidencia; no repetir planificación. No hay agentes activos verificados por este registro.
+- Próxima acción: iniciar coordinador en Claude Code, verificar acceso y modelos y ejecutar primero la reutilización priorizada en docs/ARRANQUE_REUTILIZACION.md; reservar tareas, probar componentes e integrar los que superen controles. No repetir planificación. No hay agentes activos verificados por este registro.
