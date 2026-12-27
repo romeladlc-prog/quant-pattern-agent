@@ -43,7 +43,15 @@ Un pronóstico vacío iguala el MAE de GARCH. Además, en 4.1 las familias ARCH 
 
 ### Precios sin ajustar
 
-`StockBarsRequest` no fija `adjustment` y Alpaca devuelve `raw` por defecto. La muestra de 4.1 incluye los splits 10:1 de NVDA y AVGO de 2024, que aparecerían como caídas falsas cercanas al 90 %. Está por confirmar con datos. `validate_forecasts.py` se detiene ante un retorno diario mayor que 0.64 en logaritmo. No detecta splits 3:2: no sustituye a #12.
+`StockBarsRequest` no fija `adjustment` y Alpaca devuelve `raw` por defecto. La muestra de 4.1 incluye los splits 10:1 de NVDA y AVGO de 2024, que aparecen como caídas falsas cercanas al 90 %. Confirmado el 27/12/2026 con el feed `iex` ([#13](https://github.com/romeladlc-prog/quant-pattern-agent/issues/13)). `validate_forecasts.py` se detiene ante un retorno diario mayor que 0.64 en logaritmo. No detecta splits 3:2: no sustituye a #12.
+
+`export_adjusted_bars.py` descarga con el contrato del PR #29, ajusta por splits y escribe los CSV para `--csv-dir`. Falla si queda un salto sospechoso.
+
+### Primera ejecución real, fijada antes de ver resultados
+
+- Barras 1Day ajustadas por split desde 2023-09-14, feeds `iex` y `sip`, configuración por defecto.
+- `--evaluation-end 2026-09-18`, el final de la muestra de 4.1. Las etiquetas posteriores quedan sin abrir para una prueba futura.
+- Se informa el resultado sea cual sea. No se cambian parámetros después de verlo.
 
 ### Ejecución
 
