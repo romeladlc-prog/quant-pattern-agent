@@ -109,7 +109,11 @@ def create_app(service: SnapshotService, dist: Path = DIST, data: market.MarketD
         elif market.missing_keys():
             raise SnapshotError("feed_unavailable", "Faltan las claves de Alpaca en el archivo .env.", 404)
         else:
-            future = service.market(data.get(ticker, feed, stamp), ticker, timeframe, feed, stamp)
+            download = data.get(ticker, feed, stamp)
+            future = service.market(download, ticker, timeframe, feed, stamp)
+            if stamp is None:  # the engine takes seconds, so the other timeframes start now
+                for other in TIMEFRAMES:
+                    service.market(download, ticker, other, feed)
         return JSONResponse(future.result(), headers={"Cache-Control": "no-store"})
 
     if dist.is_dir():

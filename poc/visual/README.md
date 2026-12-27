@@ -13,7 +13,7 @@ npm --prefix poc/visual run build
 python -m src.viewer.api
 ```
 
-Abre http://127.0.0.1:8765. Cada activo y marco tarda unos segundos la primera vez.
+Abre http://127.0.0.1:8765. Con datos reales, la primera carga de cada activo tarda cerca de un minuto. Los demás marcos se calculan mientras tanto.
 
 ## Qué hay
 

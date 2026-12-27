@@ -183,6 +183,14 @@ test("layers are added and removed", async ({ page }) => {
   await expect(page.locator("#legend")).not.toContainText("Media 20");
 });
 
+test("intraday views say which bars the engine leaves out", async ({ page }) => {
+  await open(page, "#/NVDA/4Hour/resumen");
+  await expect(page.locator("#short-bars")).toContainText("solo se ve la barra de la mañana");
+  await page.click("[data-timeframe='1Week']");
+  await expect(page.locator("body")).toHaveAttribute("data-state", "ready", { timeout: ENGINE });
+  await expect(page.locator("#short-bars")).toBeHidden();
+});
+
 test("a pattern shows its evidence and never a probability", async ({ page }) => {
   await open(page, "#/NVDA/1Week/patrones");
   await page.locator("[data-pattern]").first().click();

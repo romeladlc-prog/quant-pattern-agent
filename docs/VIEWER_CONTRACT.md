@@ -50,9 +50,11 @@ Un fallo de Alpaca nunca se sustituye por datos sintéticos ni por el otro feed.
 
 ## Datos de Alpaca
 
-`src/viewer/market.py` descarga velas RAW y operaciones societarias de NVDA, AMD, AVGO, ARM, QQQ y SPY, con SPY como referencia. Quedan 15 minutos en memoria y no se guardan en disco. Cada petición ajusta los splits vigentes en su propio `as_of`. SIP llega con 16 minutos de retraso por el plan Basic.
+`src/viewer/market.py` descarga velas RAW y operaciones societarias de NVDA, AMD, AVGO, ARM, QQQ y SPY, con SPY como referencia. No se guardan en disco. La descarga se reutiliza 15 minutos, o hasta que vuelva a abrir el mercado si está cerrado. Cada petición ajusta los splits vigentes en su propio `as_of`. SIP llega con 16 minutos de retraso por el plan Basic.
 
 Historia pedida, en días naturales: 1100 para 1D y 1S, 365 para 4H y 160 para 1H.
+
+La paridad temporal se comprobó con la cuenta real el 27/12/2026 en tres instantes de NVDA 1D, NVDA 4H y AMD 1S: velas, series, pivotes y patrones coinciden. La etiqueta `status` de una serie puede cambiar, porque resume todo el snapshot.
 
 ## Conexión con el contrato de barras (#11)
 
@@ -73,5 +75,6 @@ La prueba `test_filtering_equals_recomputing_with_the_bar_contract` aplica la re
 
 ## Pendiente
 
-- Repetir la prueba temporal con datos reales descargados.
+- Decidir qué hacer con la barra de 13:30 a 16:00 en 4H y la de 15:30 a 16:00 en 1H. El motor excluye los bloques cortos, así que en 4H queda una barra por sesión. El visor lo avisa.
+- Reducir el cálculo de la primera carga. Casi todo es motor, sobre todo el ajuste de HMM y Markov.
 - Confirmar los derechos de Alpaca antes de publicar capturas o datos.

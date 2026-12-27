@@ -12,7 +12,8 @@ from threading import Lock
 
 import pandas as pd
 
-from src.data.alpaca_client import AlpacaAccessError, _settings, download_raw_bars
+from src.data import market_calendar as mc
+from src.data.alpaca_client import SIP_DELAY, AlpacaAccessError, _settings, download_raw_bars
 from src.data.bar_contract import BarDataset, build_dataset, weekly_from_daily
 from src.data.corporate_actions import adjust_as_of, download_actions
 from src.security import redact_secrets
@@ -37,6 +38,14 @@ class Download:
     benchmark: dict[str, BarDataset] | None
     actions: pd.DataFrame
     ingested_at: pd.Timestamp
+
+
+def may_have_changed(since: pd.Timestamp, now: pd.Timestamp) -> bool:
+    """Whether a bar could have been published after ``since``: never at night or on a weekend."""
+    days = mc.sessions(since.tz_convert(mc.NY).date(), now.tz_convert(mc.NY).date())
+    # The daily bar is final one minute after the delay that follows the post-market.
+    margin = SIP_DELAY + pd.Timedelta(minutes=1)
+    return any(opened < now and since < closed + margin for opened, closed in (mc.session_bounds(day, "extended") for day in days))
 
 
 def missing_keys() -> bool:
@@ -89,7 +98,7 @@ def market_snapshot(data: Download, timeframe: str, as_of: pd.Timestamp | None =
 
 
 class MarketData:
-    """Downloads kept for a few minutes, one at a time per asset and feed."""
+    """Downloads kept while they are recent or no market has opened since."""
 
     def __init__(self, fetch=download, clock=lambda: pd.Timestamp.now(tz="UTC"), size: int = 6):
         self._fetch, self._clock, self._size = fetch, clock, size
@@ -106,7 +115,7 @@ class MarketData:
             now = self._clock()
             kept = self._kept.get(key)
             covers = kept is not None and (as_of is None or as_of <= kept.ingested_at or as_of > now)
-            if covers and now - kept.ingested_at < MAX_AGE:
+            if covers and (now - kept.ingested_at < MAX_AGE or not may_have_changed(kept.ingested_at, now)):
                 return kept
             try:
                 fresh = self._fetch(ticker, feed, now)

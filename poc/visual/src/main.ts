@@ -65,7 +65,7 @@ function routeChanged(): void {
 async function load(): Promise<void> {
   stopReplay();
   snapshot = known = null; selected = null; replay = null;
-  setState("loading", `${route.feed === "synthetic" ? "Calculando" : "Descargando y calculando"} ${route.ticker} ${word(route.timeframe)}…`);
+  setState("loading", `${route.feed === "synthetic" ? "Calculando" : "Descargando y calculando"} ${route.ticker} ${word(route.timeframe)}…${route.feed === "synthetic" ? "" : " La primera vez puede tardar cerca de un minuto."}`);
   render();
   const asked = { ticker: route.ticker, timeframe: route.timeframe, feed: route.feed };
   try {
@@ -132,12 +132,17 @@ function refreshStatus(): void {
   const jumps = known ? known.snapshot.data_status.unexplained_jumps.filter(time => time <= known!.decisionAt) : [];
   byId("jumps").hidden = !jumps.length;
   byId("jumps").textContent = jumps.length ? `Salto de precio sin operación societaria registrada: ${jumps.map(formatDay).join(", ")}. Puede faltar un split y falsear los indicadores.` : "";
+  // The engine only takes full-length bars, and the regular session is six and a half hours.
+  const short = { "4Hour": "En 4H solo se ve la barra de la mañana, de 9:30 a 13:30 de Nueva York. La de la tarde dura menos de 4 horas y el motor la excluye.",
+    "1Hour": "En 1H falta la última media hora de cada sesión, porque el motor solo usa barras de una hora completa." }[route.timeframe];
+  byId("short-bars").hidden = !known || !short || !snapshot?.data_status.partial_bars_excluded;
+  byId("short-bars").textContent = short ?? "";
   if (!snapshot || !known) { status.replaceChildren(); return; }
   const { context, data_status: data } = snapshot, partial = data.partial_bars_excluded;
   const state = { synthetic: "Datos sintéticos", current: "Actualizado", stale: "Desactualizado", empty: "Sin datos" }[data.state];
   const items: [string, string][] = [["Estado", state], ["Fuente", word(context.source)], ["Feed", word(context.feed)],
     ["Sesión", context.session === "regular" ? "Regular" : context.session], ["Ajuste", word(context.adjustment)],
-    ["Conocido hasta", formatMoment(known.decisionAt)], ["Barras", `${known.count}${replay === null ? "" : ` de ${data.complete_bars}`}${partial ? ` (${partial} parciales excluidas)` : ""}`]];
+    ["Conocido hasta", formatMoment(known.decisionAt)], ["Barras", `${known.count}${replay === null ? "" : ` de ${data.complete_bars}`}${partial ? ` (${partial} excluidas por cortas o incompletas)` : ""}`]];
   status.dataset.kind = data.state;
   status.replaceChildren(...items.map(([name, value]) => h("span", {}, h("b", {}, name), ` ${value}`)));
 }

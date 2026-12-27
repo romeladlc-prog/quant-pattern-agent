@@ -12,7 +12,7 @@ from src.viewer import market
 from src.viewer.snapshot import SnapshotError
 
 NY = "America/New_York"
-NOW = pd.Timestamp("2024-08-09 21:00", tz=NY).tz_convert("UTC")
+NOW = pd.Timestamp("2024-08-09 14:00", tz=NY).tz_convert("UTC")
 EX_DATE = pd.Timestamp("2024-06-10").date()
 
 
@@ -100,6 +100,17 @@ def test_downloads_are_shared_for_a_few_minutes_and_failures_are_not_kept(data):
     now[0] += market.MAX_AGE
     assert store.get("NVDA", "sip") is not renewed
     assert asked == [("NVDA", "sip")]*2 + [("NVDA", "iex")] + [("NVDA", "sip")]*2
+
+
+@pytest.mark.parametrize("since,now,changed", [
+    ("2024-08-09 14:00", "2024-08-09 14:20", True),
+    ("2024-08-09 20:10", "2024-08-09 20:30", True),  # the daily bar becomes final at 20:16
+    ("2024-08-09 20:20", "2024-08-12 03:59", False),  # weekend
+    ("2024-08-09 20:20", "2024-08-12 04:20", True),
+    ("2024-07-03 17:20", "2024-07-05 03:00", False),  # early close and holiday
+])
+def test_a_download_lasts_while_no_market_opens(since, now, changed):
+    assert market.may_have_changed(pd.Timestamp(since, tz=NY), pd.Timestamp(now, tz=NY)) is changed
 
 
 def test_a_provider_message_never_carries_the_keys(monkeypatch):
