@@ -22,7 +22,6 @@ from threadpoolctl import threadpool_limits
 from .forecast_models import return_forecasts, variance_forecasts
 from .forecast_targets import daily_log_returns, future_return, future_variance, rv20_next
 
-USED = ("ok", "nonstationary", "range_filtered", "not_converged")
 LOSSES = {"variance": ("qlike", "mse_variance", "mae_vol", "se_vol"), "return": ("se", "ae")}
 
 
@@ -35,6 +34,7 @@ class ForecastConfig:
     confidence: float = 0.95
     min_dates: int = 30      # candidate: independent dates needed to report a difference
     evaluation_end: str | None = None  # last date (inclusive) whose labels are opened
+    robust: bool = False     # AC-06/2: one-step EGARCH, unusable forecasts replaced
 
     def __post_init__(self):
         if not self.horizons or min(self.horizons) < 1 or len(set(self.horizons)) != len(self.horizons):
@@ -69,13 +69,14 @@ def forecast_records(asset: str, close: pd.Series, cfg: ForecastConfig,
             continue
         started = time.perf_counter()
         # Horizon 1 is always needed for RV20(t+1); all horizons share one fit.
-        models = variance_forecasts(known, sorted({1, *horizons}), cfg.seed)
+        models = variance_forecasts(known, sorted({1, *horizons}), cfg.seed, robust=cfg.robust)
         base["seconds_all_models"] = time.perf_counter() - started
         for name, entry in models.items():
-            for h in horizons:
+            for h in (h for h in horizons if h in entry["values"]):
                 rows.append({**base, "target": "variance", "horizon": h, "model": name,
                              "label_end": returns.index[t+h], "forecast": entry["values"][h],
-                             "actual": variance[h].iloc[t], "status": entry["status"],
+                             "actual": variance[h].iloc[t],
+                             "status": "fallback" if h in entry.get("replaced", ()) else entry["status"],
                              "note": entry["note"]})
         if 1 in horizons:
             share, target = rv.known_variance.iloc[t], rv.target_variance.iloc[t]
@@ -89,9 +90,12 @@ def forecast_records(asset: str, close: pd.Series, cfg: ForecastConfig,
             prices = close.loc[:returns.index[t]]
             for name, entry in return_forecasts(known, prices, horizons).items():
                 for h in horizons:
+                    value, status = entry["values"][h], entry["status"]
+                    if cfg.robust and not np.isfinite(value):  # keep the date: predict the reference
+                        value, status = 0.0, "fallback"
                     rows.append({**base, "target": "return", "horizon": h, "model": name,
-                                 "label_end": returns.index[t+h], "forecast": entry["values"][h],
-                                 "actual": future[h].iloc[t], "status": entry["status"],
+                                 "label_end": returns.index[t+h], "forecast": value,
+                                 "actual": future[h].iloc[t], "status": status,
                                  "note": entry["note"]})
     return pd.DataFrame(rows)
 
@@ -145,9 +149,11 @@ def mean_test(diff: np.ndarray, confidence: float = 0.95) -> dict[str, float]:
     d = np.asarray(diff, float)
     n = len(d)
     out = {"mean_diff": float(d.mean()) if n else np.nan, "se": np.nan, "ci_low": np.nan,
-           "ci_high": np.nan, "p_value": np.nan}
+           "ci_high": np.nan, "p_value": np.nan, "skewness": np.nan}
     if n < 10:
         return out
+    if np.ptp(d) > 0:
+        out["skewness"] = float(stats.skew(d))
     terms = max(2, int(0.4*n**(2/3)))
     phase = np.pi*np.outer(np.arange(1, terms+1), np.arange(n) + 0.5)/n
     projections = np.sqrt(2/n)*np.cos(phase) @ (d - d.mean())

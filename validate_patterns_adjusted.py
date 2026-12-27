@@ -11,6 +11,7 @@ import argparse
 from pathlib import Path
 import sys
 
+from dotenv import load_dotenv
 import pandas as pd
 
 import src.data.alpaca_client as client
@@ -35,6 +36,9 @@ def main(argv=None):
     parser.add_argument("--label", required=True, help="feed and adjustment, for the report")
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args(argv)
+    # The replaced download is what used to load the keys: without this, macro data
+    # silently falls back to FRED's current revisions, which the engine excludes.
+    load_dotenv(Path(__file__).resolve().parent/".env")
     client.download_historical_bars = reader(args.data)
     client.data_feed = lambda value=None: args.label
     args.out.mkdir(parents=True, exist_ok=False)
