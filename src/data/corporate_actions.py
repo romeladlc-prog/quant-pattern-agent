@@ -30,6 +30,7 @@ ACTION_COLUMNS = ["type", "symbol", "new_symbol", "ex_date", "process_date", "sp
 SPLITS = {"forward_split", "reverse_split"}
 ADJUSTABLE = SPLITS | {"cash_dividend"}
 IDENTITY = {"name_change"}
+CASH_UNSUPPORTED = {"capital_gains_distribution"}  # does not change price units
 PROCESS_LAG = timedelta(days=120)
 
 
@@ -48,13 +49,16 @@ def normalize_actions(payload: dict, ingested_at) -> pd.DataFrame:
             effective = item.get("ex_date") or item.get("effective_date") or item.get("process_date")
             if effective is None:
                 raise ValueError(f"Acción {kind} sin fecha efectiva.")
+            symbol = (item.get("symbol") or item.get("old_symbol") or item.get("source_symbol") or
+                      item.get("acquiree_symbol"))
+            if symbol is None:
+                raise ValueError(f"Acción {kind} sin símbolo reconocible: no se puede asignar a un activo.")
             day = pd.Timestamp(effective).date()
             start_of_day = pd.Timestamp(day, tz=mc.NY).tz_convert("UTC")
             observed = ingested < start_of_day
             rows.append({
                 "type": kind,
-                "symbol": item.get("symbol") or item.get("old_symbol") or
-                          item.get("source_symbol") or item.get("acquiree_symbol"),
+                "symbol": symbol,
                 "new_symbol": item.get("new_symbol"), "ex_date": day,
                 "process_date": pd.Timestamp(item["process_date"]).date() if item.get("process_date") else None,
                 "split_ratio": float(item["new_rate"]) / float(item["old_rate"]) if kind in SPLITS else None,
@@ -62,6 +66,9 @@ def normalize_actions(payload: dict, ingested_at) -> pd.DataFrame:
                 "known_at": ingested if observed else start_of_day,
                 "known_basis": "observed" if observed else "reconstructed", "ingested_at": ingested})
     frame = pd.DataFrame(rows, columns=ACTION_COLUMNS)
+    # Same types whatever the answer holds: numbers absent as NaN, symbols absent as None.
+    frame = frame.astype({"split_ratio": "float64", "cash": "float64", "new_symbol": object})
+    frame["new_symbol"] = frame.new_symbol.where(frame.new_symbol.notna(), None)
     if (frame.loc[frame.type.isin(SPLITS), "split_ratio"] <= 0).any():
         raise ValueError("Ratio de split no positivo.")
     return frame.sort_values(["ex_date", "type", "symbol"], ignore_index=True)
@@ -71,16 +78,19 @@ def download_actions(symbols: list[str], start: date, end: date) -> pd.DataFrame
     """Actions with ex-date in ``[start, end]``.
 
     Alpaca filters by ``process_date``, which for a dividend can fall weeks after the
-    ex-date, so the query window is wider than the request.
+    ex-date, so the query window is wider than the request. ``limit=None`` follows every
+    page: the SDK's default stops at 1000 actions without saying so. Raw answers are used
+    because the SDK also drops, silently, the action types it does not model.
     """
     from alpaca.data.historical.corporate_actions import CorporateActionsClient
     from alpaca.data.requests import CorporateActionsRequest
 
     from src.data.alpaca_client import _settings, access_error, throttled
     key, secret = _settings()
-    request = CorporateActionsRequest(symbols=symbols, start=start - PROCESS_LAG, end=end + PROCESS_LAG)
+    request = CorporateActionsRequest(symbols=symbols, start=start - PROCESS_LAG,
+                                      end=end + PROCESS_LAG, limit=None)
     try:
-        payload = throttled(CorporateActionsClient(key, secret)).get_corporate_actions(request).data
+        payload = throttled(CorporateActionsClient(key, secret, raw_data=True)).get_corporate_actions(request)
     except Exception as error:
         raise access_error(error, "No se pudieron descargar acciones corporativas") from None
     actions = normalize_actions(payload, pd.Timestamp.now(tz="UTC"))
@@ -103,7 +113,8 @@ def _effective(actions: pd.DataFrame, dataset: BarDataset, decision: pd.Timestam
     today = decision.tz_convert(mc.NY).date()
     inside = actions.loc[actions.symbol.eq(dataset.meta.symbol) & actions.known_at.le(decision) &
                          actions.ex_date.map(lambda d: first < d <= today).astype(bool)]
-    refused = inside.loc[~inside.type.isin(ADJUSTABLE | IDENTITY)]
+    known = ADJUSTABLE | IDENTITY | (set() if dividends else CASH_UNSUPPORTED)
+    refused = inside.loc[~inside.type.isin(known)]
     if not refused.empty:
         listed = ", ".join(f"{r.type} {r.ex_date}" for r in refused.itertuples())
         raise ValueError(f"Acciones sin ajuste soportado para {dataset.meta.symbol}: {listed}.")

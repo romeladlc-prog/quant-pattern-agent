@@ -123,7 +123,7 @@ def test_actions_query_covers_late_process_dates_and_filters_by_ex_date(requests
     class Actions:
         error = None
 
-        def __init__(self, key, secret): pass
+        def __init__(self, key, secret, raw_data): pass
 
         def get_corporate_actions(self, request):
             seen.append(request)
@@ -131,7 +131,7 @@ def test_actions_query_covers_late_process_dates_and_filters_by_ex_date(requests
                 raise Actions.error
             rows = [{"symbol": "ARM", "rate": .1, "ex_date": ex, "process_date": process} for ex, process in
                     (("2025-04-30", "2025-05-02"), ("2025-05-01", "2025-05-20"), ("2025-05-30", "2025-08-15"))]
-            return type("Set", (), {"data": {"cash_dividends": rows}})()
+            return {"cash_dividends": rows}
     monkeypatch.setattr("alpaca.data.historical.corporate_actions.CorporateActionsClient", Actions)
     first, last = pd.Timestamp("2025-05-01").date(), pd.Timestamp("2025-05-30").date()
     actions = download_actions(["ARM"], first, last)
@@ -141,3 +141,23 @@ def test_actions_query_covers_late_process_dates_and_filters_by_ex_date(requests
     with pytest.raises(client.AlpacaAccessError) as caught:
         download_actions(["ARM"], first, last)
     assert caught.value.reason == "forbidden" and KEY not in str(caught.value)
+
+
+def test_actions_follow_every_page_and_keep_types_the_sdk_does_not_model(requests, monkeypatch):
+    row = {"symbol": "ARM", "rate": .1, "ex_date": "2025-05-05", "process_date": "2025-05-05"}
+    split = {"symbol": "ARM", "new_rate": 5, "old_rate": 1, "ex_date": "2025-05-06", "process_date": "2025-05-06"}
+    pages = [{"corporate_actions": {"cash_dividends": [row]*1000}, "next_page_token": "a"},
+             {"corporate_actions": {"cash_dividends": [row]*374, "capital_gains_distributions": [row]},
+              "next_page_token": "b"},
+             {"corporate_actions": {"forward_splits": [split]}, "next_page_token": None}]
+    sent = []
+
+    def send(self, method, url, opts, retry):
+        sent.append(dict(opts["params"]))
+        return pages[len(sent) - 1]
+    monkeypatch.setattr("alpaca.common.rest.RESTClient._one_request", send)
+    day = pd.Timestamp("2025-05-05").date()
+    actions = download_actions(["ARM"], day, pd.Timestamp("2025-05-30").date())
+    assert actions.type.value_counts().to_dict() == {
+        "cash_dividend": 1374, "capital_gains_distribution": 1, "forward_split": 1}
+    assert [p.get("page_token") for p in sent] == [None, "a", "b"] and client.LIMITER.total == 3
