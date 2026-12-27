@@ -1,0 +1,18 @@
+# Entorno aislado de la POC. No forma parte de las dependencias de Quant.
+-c ../../requirements-baseline-py312.txt
+numpy
+pandas
+scipy
+pytest
+TA-Lib==0.8.4
+# Dependencias que piden los repositorios auditados al importarse
+matplotlib==3.11.2
+mplfinance
+six
+tqdm
+requests
+plotly
+bokeh
+colour
+findiff==0.17.1
+scikit-image==0.26.0
