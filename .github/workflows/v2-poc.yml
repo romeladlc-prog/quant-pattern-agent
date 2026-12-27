@@ -1,7 +1,7 @@
 name: v2-reuse-poc
 on:
   pull_request:
-    paths: ['poc/visual/**', 'src/**', 'requirements*.txt', 'tests/test_viewer_snapshot.py', 'tests/test_point_in_time_splits.py', '.github/workflows/v2-poc.yml']
+    paths: ['poc/visual/**', 'src/**', 'requirements*.txt', 'tests/test_viewer_*.py', 'tests/test_point_in_time_splits.py', '.github/workflows/v2-poc.yml']
 permissions:
   contents: read
 jobs:
@@ -54,7 +54,7 @@ jobs:
           cache: npm
           cache-dependency-path: poc/visual/package-lock.json
       - run: python -m pip install -r requirements-viewer.txt
-      - run: python -m pytest -q tests/test_viewer_snapshot.py
+      - run: python -m pytest -q tests/test_viewer_snapshot.py tests/test_viewer_market.py
       - working-directory: poc/visual
         run: |
           npm ci --ignore-scripts --no-audit --no-fund

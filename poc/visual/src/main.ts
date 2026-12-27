@@ -9,7 +9,7 @@ import { findReplayIndexForDate, nextReplayIndex, previousReplayIndex, REPLAY_SP
 import { overlayTool, type OverlayType } from "./vendor/talyx/drawings/registry";
 import { laboratory, PAGES, patterns, pending, summary, type PatternFilter } from "./views";
 
-interface Route { ticker: string; timeframe: string; page: string }
+interface Route { ticker: string; timeframe: string; page: string; feed: string }
 
 const client = new SnapshotClient();
 const store = new DrawingStore(localStorage);
@@ -28,24 +28,30 @@ const chart = new PriceChart(byId("chart"), store, { hover: showLegend, drawings
 declare global { interface Window { quantChart: PriceChart } }
 window.quantChart = chart;
 
-// ── route: #/NVDA/1Day/resumen ────────────────────────────────────────────
+// ── route: #/NVDA/1Day/resumen/sip ────────────────────────────────────────────
 
 function readRoute(): Route {
-  const [, ticker, timeframe, page] = decodeURIComponent(location.hash).split("/");
-  return { ticker: contexts.tickers.includes(ticker) ? ticker : contexts.tickers[0], timeframe: contexts.timeframes.includes(timeframe) ? timeframe : "1Day",
+  const [, ticker, timeframe, page, feed] = decodeURIComponent(location.hash).split("/");
+  const available = contexts.feeds.filter(item => item.available);
+  // Market data when there are keys for it, the simulator otherwise.
+  const source = available.find(item => item.id === feed) ?? available.find(item => item.id === "sip") ?? available[0];
+  return { feed: source.id, ticker: source.tickers.includes(ticker) ? ticker : source.tickers[0], timeframe: contexts.timeframes.includes(timeframe) ? timeframe : "1Day",
     page: PAGES.some(item => item.id === page) ? page : PAGES[0].id };
 }
 function go(change: Partial<Route>): void {
   const next = { ...route, ...change };
-  location.hash = `#/${next.ticker}/${next.timeframe}/${next.page}`;
+  location.hash = `#/${next.ticker}/${next.timeframe}/${next.page}/${next.feed}`;
 }
 function routeChanged(): void {
-  const next = readRoute(), reload = !route || next.ticker !== route.ticker || next.timeframe !== route.timeframe;
+  const next = readRoute(), reload = !route || next.ticker !== route.ticker || next.timeframe !== route.timeframe || next.feed !== route.feed;
+  if (!route || next.feed !== route.feed) byId("ticker").replaceChildren(...contexts.feeds.find(item => item.id === next.feed)!.tickers.map(ticker => h("option", { value: ticker }, ticker)));
   route = next;
+  byId<HTMLSelectElement>("feed").value = route.feed;
+  byId("synthetic").hidden = route.feed !== "synthetic";
   byId<HTMLSelectElement>("ticker").value = route.ticker;
   for (const button of document.querySelectorAll<HTMLButtonElement>("[data-timeframe]")) button.setAttribute("aria-pressed", String(button.dataset.timeframe === route.timeframe));
   for (const link of document.querySelectorAll<HTMLAnchorElement>("#nav a")) {
-    link.href = `#/${route.ticker}/${route.timeframe}/${link.dataset.page}`;
+    link.href = `#/${route.ticker}/${route.timeframe}/${link.dataset.page}/${route.feed}`;
     if (link.dataset.page === route.page) link.setAttribute("aria-current", "page"); else link.removeAttribute("aria-current");
   }
   const page = PAGES.find(item => item.id === route.page)!;
@@ -59,9 +65,9 @@ function routeChanged(): void {
 async function load(): Promise<void> {
   stopReplay();
   snapshot = known = null; selected = null; replay = null;
-  setState("loading", `Calculando ${route.ticker} ${word(route.timeframe)}…`);
+  setState("loading", `${route.feed === "synthetic" ? "Calculando" : "Descargando y calculando"} ${route.ticker} ${word(route.timeframe)}…${route.feed === "synthetic" ? "" : " La primera vez puede tardar cerca de un minuto."}`);
   render();
-  const asked = { ticker: route.ticker, timeframe: route.timeframe, feed: byId<HTMLSelectElement>("feed").value };
+  const asked = { ticker: route.ticker, timeframe: route.timeframe, feed: route.feed };
   try {
     const answer = await client.request(asked);
     if (!answer) return;
@@ -126,12 +132,17 @@ function refreshStatus(): void {
   const jumps = known ? known.snapshot.data_status.unexplained_jumps.filter(time => time <= known!.decisionAt) : [];
   byId("jumps").hidden = !jumps.length;
   byId("jumps").textContent = jumps.length ? `Salto de precio sin operación societaria registrada: ${jumps.map(formatDay).join(", ")}. Puede faltar un split y falsear los indicadores.` : "";
+  // The engine only takes full-length bars, and the regular session is six and a half hours.
+  const short = { "4Hour": "En 4H solo se ve la barra de la mañana, de 9:30 a 13:30 de Nueva York. La de la tarde dura menos de 4 horas y el motor la excluye.",
+    "1Hour": "En 1H falta la última media hora de cada sesión, porque el motor solo usa barras de una hora completa." }[route.timeframe];
+  byId("short-bars").hidden = !known || !short || !snapshot?.data_status.partial_bars_excluded;
+  byId("short-bars").textContent = short ?? "";
   if (!snapshot || !known) { status.replaceChildren(); return; }
   const { context, data_status: data } = snapshot, partial = data.partial_bars_excluded;
   const state = { synthetic: "Datos sintéticos", current: "Actualizado", stale: "Desactualizado", empty: "Sin datos" }[data.state];
-  const items: [string, string][] = [["Estado", state], ["Fuente", context.source === "fixture" ? "Simulador local" : context.source], ["Feed", context.feed === "synthetic" ? "Sintético" : context.feed.toUpperCase()],
-    ["Sesión", context.session === "regular" ? "Regular" : context.session], ["Ajuste", context.adjustment === "none" ? "Sin ajuste" : context.adjustment],
-    ["Conocido hasta", formatMoment(known.decisionAt)], ["Barras", `${known.count}${replay === null ? "" : ` de ${data.complete_bars}`}${partial ? ` (${partial} parciales excluidas)` : ""}`]];
+  const items: [string, string][] = [["Estado", state], ["Fuente", word(context.source)], ["Feed", word(context.feed)],
+    ["Sesión", context.session === "regular" ? "Regular" : context.session], ["Ajuste", word(context.adjustment)],
+    ["Conocido hasta", formatMoment(known.decisionAt)], ["Barras", `${known.count}${replay === null ? "" : ` de ${data.complete_bars}`}${partial ? ` (${partial} excluidas por cortas o incompletas)` : ""}`]];
   status.dataset.kind = data.state;
   status.replaceChildren(...items.map(([name, value]) => h("span", {}, h("b", {}, name), ` ${value}`)));
 }
@@ -196,8 +207,7 @@ function setTheme(theme: string): void {
 }
 
 function build(): void {
-  byId("ticker").replaceChildren(...contexts.tickers.map(ticker => h("option", { value: ticker }, ticker)));
-  byId("feed").replaceChildren(...contexts.feeds.map(feed => h("option", { value: feed.id, disabled: !feed.available, title: feed.reason }, `${feed.id === "synthetic" ? "Sintético" : feed.id.toUpperCase()}${feed.available ? "" : " (pendiente)"}`)));
+  byId("feed").replaceChildren(...contexts.feeds.map(feed => h("option", { value: feed.id, disabled: !feed.available, title: feed.reason }, `${word(feed.id)}${feed.available ? "" : " (sin claves)"}`)));
   byId("timeframes").replaceChildren(...contexts.timeframes.map(timeframe => h("button", { type: "button", "data-timeframe": timeframe, click: () => go({ timeframe }) }, word(timeframe))));
   byId("nav").replaceChildren(...PAGES.map(page => h("a", { href: "#", "data-page": page.id }, page.title, page.needs ? h("small", {}, "pendiente") : null)));
   byId("tools").replaceChildren(...TOOLS.map(tool => h("button", { type: "button", "data-tool": tool, title: overlayTool(tool).label, click: () => { chart.arm(chart.tool === tool ? null : tool as OverlayType); refreshTools(); } }, SHORT[tool as OverlayType] ?? overlayTool(tool).label)));
@@ -206,7 +216,7 @@ function build(): void {
 
   const click = (id: string, action: () => void) => byId(id).addEventListener("click", action);
   byId("ticker").addEventListener("change", event => go({ ticker: (event.target as HTMLSelectElement).value }));
-  byId("feed").addEventListener("change", () => void load());
+  byId("feed").addEventListener("change", event => go({ feed: (event.target as HTMLSelectElement).value }));
   click("retry", () => void load());
   click("theme", () => { const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark"; setTheme(next); try { localStorage.setItem("quant-viewer:theme", next); } catch { /* the theme just is not remembered */ } });
   click("fit", () => chart.fit()); click("fit-all", () => chart.fitAll());

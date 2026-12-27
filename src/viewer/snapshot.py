@@ -58,6 +58,8 @@ FEATURES = {"skew_20": ("rolling_skew_20", "Asimetría 20"), "kurtosis_20": ("ro
             "autocorr_lag5": ("autocorr_lag5", "Autocorrelación rezago 5"),
             "drawdown": ("drawdown", "Caída desde máximo")}
 
+# Actions that leave the price in the same units.
+SAME_UNITS = {"cash_dividend", "capital_gains_distribution", "name_change"}
 # Smaller splits than 3:2 cannot be told from a normal move by looking at the price.
 SPLIT_CHECK = float(np.log(1.5))-1e-9
 # A jump between two bars near 2:1 or larger is reported when no action explains it.
@@ -209,7 +211,8 @@ def synthetic_snapshot(ticker: str, timeframe: str, as_of: pd.Timestamp | None =
         benchmark=inputs.benchmark.get(timeframe), context_bars=others,
         context={"session": "regular", "feed": "synthetic", "adjustment": "none", "source": "fixture",
                  "currency": "USD", "is_synthetic": True, "calendar": "weekdays_no_holidays",
-                 "availability_basis": "reconstructed", "data_version": fixtures.VERSION, "adjustment_as_of": None})
+                 "availability_basis": "reconstructed", "data_version": fixtures.VERSION, "adjustment_as_of": None,
+                 "benchmark": fixtures.BENCHMARK[0]})
 
 
 def _rescaled_by(adjustment: str) -> set[str]:
@@ -249,7 +252,7 @@ def _split_actions(dataset, bars: pd.DataFrame, actions: pd.DataFrame, as_of: pd
     broken = []
     for action, done in zip(mine.itertuples(), folded):
         gap = _price_gap(bars, action.ex_date)
-        if gap is None or action.type in ("cash_dividend", "name_change"):
+        if gap is None or action.type in SAME_UNITS:
             continue
         expected = 0. if pd.isna(action.split_ratio) else float(np.log(action.split_ratio))
         # An adjusted series that still falls by most of the ratio was adjusted without this action.
@@ -317,7 +320,8 @@ def dataset_snapshot(datasets: dict[str, object], timeframe: str, *, as_of: pd.T
         context={"session": meta.session, "feed": meta.feed, "adjustment": meta.adjustment, "source": meta.source,
                  "currency": meta.currency, "is_synthetic": False, "calendar": meta.calendar,
                  "availability_basis": basis, "data_version": meta.data_version,
-                 "adjustment_as_of": None if adjusted is None else int(adjusted.timestamp())},
+                 "adjustment_as_of": None if adjusted is None else int(adjusted.timestamp()),
+                 "benchmark": None if benchmark is None else benchmark.meta.symbol},
         price_adjustments=[{"type": a.type, "known_at": int(a.known_at.timestamp()),
                             "split_ratio": None if pd.isna(a.split_ratio) else float(a.split_ratio)}
                            for a in applied.itertuples()],

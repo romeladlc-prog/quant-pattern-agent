@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import math
 
-SCHEMA_VERSION = "quant.viewer.snapshot/0.2.0"
+SCHEMA_VERSION = "quant.viewer.snapshot/0.3.0"
 TIMEFRAMES = ("1Hour", "4Hour", "1Day", "1Week")
 AVAILABILITY = ("reconstructed", "observed")
 FEEDS = ("synthetic", "iex", "sip")
@@ -22,7 +22,7 @@ STATUSES = ("observed", "descriptive", "experimental", "validated", "not_evaluab
 BAR_FIELDS = ("open_time", "close_time", "available_at", "open", "high", "low", "close", "volume")
 CONTEXT_FIELDS = ("ticker", "timeframe", "session", "feed", "adjustment", "as_of", "source",
                   "currency", "is_synthetic", "calendar", "availability_basis", "data_version",
-                  "adjustment_as_of")
+                  "adjustment_as_of", "benchmark")
 
 
 class ContractError(ValueError):

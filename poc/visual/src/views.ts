@@ -39,7 +39,7 @@ export function summary(known: Known, openPattern: (id: string) => void): Node[]
         row("Resistencia", missing(resistance, formatNumber(resistance)), distance(resistance)),
         row("Soporte", missing(support, formatNumber(support)), distance(support)),
         row("ATR 14", formatNumber(known.latest("atr_14"))),
-        row("Retorno relativo 20", formatPercent(known.latest("relative_return_20")), "frente a la referencia sintética"))),
+        row("Retorno relativo 20", formatPercent(known.latest("relative_return_20")), snapshot.context.is_synthetic ? "frente a la referencia sintética" : `frente a ${snapshot.context.benchmark ?? "sin referencia"}`))),
     card("Estructura", h("dl", {}, ...structure.map(([tf, state]) => row(word(tf), state === null ? "No evaluable" : word(String(state)))))),
     card("Régimen y volatilidad",
       h("dl", {},

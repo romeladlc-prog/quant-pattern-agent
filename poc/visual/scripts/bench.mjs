@@ -11,7 +11,7 @@ const browser = await chromium.launch();
 const results = [];
 for (const bars of [1_000, 10_000]) {
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
-  await page.route("**/api/v1/contexts", route => route.fulfill({ json: { tickers: ["NVDA"], timeframes: ["1Day"], feeds: [{ id: "synthetic", available: true, reason: null }] } }));
+  await page.route("**/api/v1/contexts", route => route.fulfill({ json: { timeframes: ["1Day"], feeds: [{ id: "synthetic", available: true, reason: null, tickers: ["NVDA"] }] } }));
   await page.goto(`http://127.0.0.1:4179/?bench=${bars}`);
   await page.waitForSelector("body[data-state=ready]");
   const load = await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => done(performance.now())))));
