@@ -5,7 +5,8 @@ Alpaca credentials in ``.env`` (never printed) on the same common dates as
 ``validate_walk_forward.py``, ending before the current session. ``--synthetic``
 runs the same pipeline offline on deterministic synthetic series; its numbers
 describe the synthetic data only. ``--csv-dir`` reads ``<ASSET>.csv`` files
-(timestamp, open, high, low, close, volume) instead of downloading.
+(timestamp, open, high, low, close, volume) instead of downloading. The live
+download is not split-adjusted: a suspected split stops the run before any fit.
 
 For every asset, model and cut (8 expanding walk-forward folds plus the single
 last cut Phase 4.1 used) it records convergence (strict for HMM), repeat
@@ -32,6 +33,7 @@ import numpy as np
 import pandas as pd
 
 from src.security import redact_secrets
+from src.validation.forecast_targets import check_adjusted
 from src.validation.regime_revalidation import (LEGACY_LABEL, TOLERANCES, RevalidationConfig,
                                                 compare_legacy, config_dict, convergence_summary,
                                                 revalidate_asset)
@@ -107,7 +109,7 @@ def write_summary(out: Path, label: str, tables: dict[str, pd.DataFrame], meta: 
     seeds, folds = tables["seed_sensitivity"], tables["fold_stability"]
     conv = convergence_summary(fits)
     conv.to_csv(out/"convergence_summary.csv", index=False)
-    by_model = []
+    by_model, out_of_sample = [], []
     for model, group in repro.groupby("model"):
         s = seeds.loc[seeds.model.eq(model)]
         f = folds.loc[folds.model.eq(model)]
@@ -117,7 +119,14 @@ def write_summary(out: Path, label: str, tables: dict[str, pd.DataFrame], meta: 
                          "seed_agreement_median": s.regime_agreement.median(),
                          "seed_agreement_min": s.regime_agreement.min(),
                          "fold_agreement_median": f.regime_agreement.median(),
-                         "fold_agreement_min": f.regime_agreement.min()})
+                         "fold_agreement_min": f.regime_agreement.min(),
+                         "fold_kappa_median": f.kappa.median(), "fold_kappa_min": f.kappa.min()})
+        out_of_sample.append({"model": model, "pairs": len(f),
+                              "agreement_median": f.oos_agreement.median(),
+                              "agreement_min": f.oos_agreement.min(),
+                              "kappa_median": f.oos_kappa.median(), "kappa_min": f.oos_kappa.min(),
+                              "kappa_undefined": int(f.oos_kappa.isna().sum()),
+                              "agreement_below_half": int(f.oos_agreement.lt(.5).sum())})
     text = [f"# Fase 4.1: revalidación de regímenes — {label}", "",
             f"Generado {meta['generated_at']} (commit {meta['git_commit']}). Fuente: {meta['data']['source']}.",
             "", "Convergencia, reproducibilidad y estabilidad son propiedades distintas. "
@@ -129,6 +138,14 @@ def write_summary(out: Path, label: str, tables: dict[str, pd.DataFrame], meta: 
             "", *table(conv),
             "## Reproducibilidad, sensibilidad a semilla y acuerdo entre folds", "",
             f"Tolerancias: {json.dumps(TOLERANCES)}.", "", *table(pd.DataFrame(by_model)),
+            "El acuerdo simple no descuenta el azar y casi todas sus fechas están en el entrenamiento "
+            "de ambos folds. `kappa` descuenta el azar.", "",
+            "## Acuerdo fuera del entrenamiento", "",
+            "Modelo de cada fold, sin reajustar, frente al del fold siguiente, solo en fechas "
+            "posteriores al entrenamiento del primero. `kappa_undefined`: ambos vieron un único "
+            "régimen, así que no hay nada que comparar.", "", *table(pd.DataFrame(out_of_sample)),
+            "## Pares de folds con acuerdo menor que 0.5 (posible intercambio de estados)", "",
+            *table(folds.loc[folds.regime_agreement.lt(.5) | folds.oos_agreement.lt(.5)]),
             "## Ventanas no reproducibles", "",
             *table(repro.loc[~repro.reproducible]),
             "## Último corte de Fase 4.1 (refit estricto)", "",
@@ -152,9 +169,10 @@ def write_summary(out: Path, label: str, tables: dict[str, pd.DataFrame], meta: 
 def run(data: dict[str, pd.DataFrame], cfg: RevalidationConfig, out: Path, label: str,
         data_meta: dict, legacy: Path | None = LEGACY) -> dict[str, pd.DataFrame]:
     started = time.time()
+    data = common_dates(data)
+    check_adjusted(data)
     out.mkdir(parents=True, exist_ok=True)
     collected = {"fits": [], "reproducibility": [], "seed_sensitivity": [], "fold_stability": []}
-    data = common_dates(data)
     for asset, bars in data.items():
         print(f"{asset}: {len(bars)} bars {bars.timestamp.iloc[0]} .. {bars.timestamp.iloc[-1]}", flush=True)
         result = revalidate_asset(asset, bars, cfg)

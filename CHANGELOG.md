@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-27 — V2: pronósticos futuros y particiones causales (#14, #16)
+
+- `validate_forecasts.py` y `src/validation/forecast_*.py`: varianza y retorno futuros a 1, 5, 10 y 20 barras, referencias simples, QLIKE y comparación pareada por fecha con corrección de Holm.
+- `decision_snapshots.py`, `data_freeze.py` y `window_preprocessor.py`: snapshots al detectar y confirmar, etiquetas maduras, manifiesto de folds y datos congelados. Adaptan partes de TalyxTerminal (Apache-2.0).
+- `model_status`: GARCH y EGARCH pasan a candidatos; ningún modelo queda validado para `volatility_forecast`.
+- Tras la auditoría de #8: las etiquetas empiezan después de `decision_at`, el congelado rechaza índices con información, `--evaluation-end` incluye su fecha y los ajustes usan un hilo BLAS.
+- Regímenes (#5, auditoría D1 y D2): `kappa` y acuerdo en fechas fuera del entrenamiento, semilla alternativa sin semillas compartidas y ninguna ventana reproducible con datos ausentes. `validate_patterns.py` y `validate_regime_reproducibility.py` se detienen ante un split sin ajustar.
+- `arch_one_step`: comprobado que no cambia con datos futuros en `arch` 9.0.0.
+- Detalle: [docs/VALIDACION_PRONOSTICOS_V2.md](docs/VALIDACION_PRONOSTICOS_V2.md).
+
 ## 2026-12-27 — V2: contrato de datos point-in-time (#10, #11, #12)
 
 - `src/data/bar_contract.py`: `available_at`, `is_complete` y `quality_flag` por barra; feed, ajuste, ingestión y hash por conjunto; revisiones por fecha de descarga; uniones por disponibilidad que fallan ante tiempos nulos.
