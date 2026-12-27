@@ -11,13 +11,13 @@ Corte: 27/12/2026 UTC (26/12 en Lima). Lo edita solo el coordinador. GitHub prev
 | PR | SHA revisado | Contenido | Dictamen o pendiente |
 |---|---|---|---|
 | main | `eee8c43` | Fases 1 a 7 | — |
-| #4 | `875b66b` | Fallo de prefijo | Conforme. Ver antes la repetición con precios ajustados (#13) |
-| #5, sobre #4 | `5f89ac6` | HMM2/Markov2 | Conforme con observaciones: D1 y D2 |
+| #4 | `875b66b` | Fallo de prefijo | Conforme. Repetido con precios ajustados: 10/10 (#13) |
+| #5, sobre #4 | `5f89ac6` | HMM2/Markov2 | Conforme junto con #31, que lleva sus correcciones |
 | #7 | `3b3d2eb` | Plan y configuración de agentes | Aceptación de Romel |
 | #28 | `b6f79a3` | Visor inicial y purga | Purga conforme; el visor lo sustituye #33 |
-| #29 | `6173d53` | Datos point-in-time y Alpaca SIP, probado con la cuenta real | Conforme. Falta aplicar SIP por defecto |
-| #31, sobre #5 | `c1a13cb` | Pronósticos futuros y snapshots causales, con primera ejecución real | Conforme |
-| #33, sobre #28 | `f507a34` | Visor: tres vistas activas y cinco pendientes | C7 parcial: cerrar antes de conectar datos reales |
+| #29 | `a97c16c` | Datos point-in-time y Alpaca SIP, probado con la cuenta real | Conforme. SIP es la fuente predeterminada |
+| #31, sobre #5 | `1c56ddb` | Pronósticos futuros y snapshots causales, con primera ejecución real | Conforme hasta `c775e26`; el último commit está sin revisar |
+| #33, sobre #28 | `ab714cf` | Visor: tres vistas activas y cinco pendientes | Conforme |
 | #30, sobre #28 | `7879e8d` | Qlib frente a scikit-learn: no adoptar | Conforme |
 | #32, sobre #7 | `45e821e` | Línea base, índice y estado | Conforme. Después solo cambia documentación |
 
@@ -36,17 +36,18 @@ Modelos comprobados el 27/12/2026: el alias `opus` ejecuta `claude-opus-5-6` y `
 
 ## Bloqueantes
 
-- [Auditoría independiente, segunda revisión](https://github.com/romeladlc-prog/quant-pattern-agent/issues/8#issuecomment-8108346538): cerrados C1 a C6, C8 y C9. Quedan C7 (#33), y D1 y D2 (#5).
+- [Auditoría independiente](https://github.com/romeladlc-prog/quant-pattern-agent/issues/8#issuecomment-8108457833): sin hallazgos medios abiertos sobre el código.
 - Fusión: ningún PR tiene autorización de Romel. El dictamen no la sustituye.
-- D2 y #4: `validate_patterns.py` y `validate_regime_reproducibility.py` descargan RAW y no detectan splits.
+- Regímenes de #5: repetición con datos reales y métricas nuevas en curso (#13). Hasta entonces sus cifras no prueban estabilidad.
+- Un `ALPACA_DATA_FEED=iex` guardado en `.env` prevalece sobre SIP. Conviene revisarlo en el equipo de Romel.
 - Macro sin probar: falta `FRED_API_KEY`.
 - Las ejecuciones reales se hacen en el equipo de Romel; la nube no tiene credenciales.
 - #16 tiene una base sintética en #31; su cierre espera a #11 y #13. El ML real espera datos aptos.
 
 ## Próximo paso
 
-1. Cerrar C7 en #33, y D1 y D2 para #5.
-2. Terminar la repetición de #4 con precios ajustados (#13).
-3. Pedir a Romel la decisión de fusión, en el orden de [LINEA_BASE_V2.md](LINEA_BASE_V2.md).
+1. Romel decide la fusión. Candidata y orden recomendado en [LINEA_BASE_V2.md](LINEA_BASE_V2.md).
+2. Terminar la repetición de los regímenes (#13).
+3. Benchmark de 5 activos reales (#9).
 
-Decidido por Romel: SIP es la fuente predeterminada de los datos históricos (27/12/2026 UTC); lo aplica el hilo de datos. Pendiente de Romel: licencia propia del repositorio (#8).
+Decidido por Romel: SIP es la fuente predeterminada de los datos históricos (27/12/2026 UTC). Pendiente de Romel: fusión y licencia propia del repositorio (#8).

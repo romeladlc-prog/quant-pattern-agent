@@ -22,18 +22,41 @@ Comandos: `python -m pytest -q` y `python validate_patterns.py --synthetic`.
 - El issue #6 cita 88 pruebas para main. Eran las de la Fase 7; la Fase 6.1 (PR #3) se fusionó después y hoy son 92.
 - La combinación suma exactamente las pruebas de cada rama: 116 + 8 + 44 = 168. #31 añade 46, de las que 8 ya estaban en #28: 206. #31 no cambia `src/patterns`, así que la sintética no se repitió.
 
-## Orden de integración
+## Candidata integrada
 
-1. #4 y luego #5, después de su validación con datos reales (#13).
-2. #29 y #31, sobre lo anterior.
-3. #28, #33 y #30. Se combinan sin conflicto de texto con lo demás. #33 agrega `requirements-viewer.txt`.
-4. #7 y la rama de arranque, solo documentación y herramientas. No dependen de los anteriores.
+Reúne los nueve PR en estos SHA, sin fusionar nada en main: #4 `875b66b`, #5 `5f89ac6`, #7 `3b3d2eb`, #28 `b6f79a3`, #29 `a97c16c`, #30 `7879e8d`, #31 `1c56ddb`, #32 y #33 `ab714cf`. Conserva los commits originales de cada rama.
 
-**Conflicto conocido entre #4 y #29**, en `src/patterns/evidence.py` y `CHANGELOG.md`. En `evidence.py` hay que conservar las dos partes: el `return` de #29, que elimina `_available`, y la función `attach_empty_timeframe` de #4. Con esa resolución pasan las 168 pruebas, y las 206 con #31. Las dos funciones crean las mismas columnas, con y sin `available_at`.
+| Prueba | Resultado |
+|---|---|
+| `tests/` completa, con las del visor | 268 aprobadas y 5 subtests |
+| `validate_patterns.py --synthetic` | 4/4 |
+| `validate_regime_reproducibility.py --synthetic`, ARM, 2 repeticiones | correcta |
+| Interfaz: vitest, tipos, compilación, licencias y copias de terceros | 125 aprobadas; lo demás, correcto |
+| Navegador, Chromium con la API local | 12 de 12 |
+| `poc/ml_qlib`, sin Qlib y con Qlib | 19 y 43 aprobadas (las 43 incluyen las 19) |
+| `tools/check_reuse.py` | 42 de 42 copias presentes y sin cambios |
+
+Todo con datos sintéticos, en Linux y Python 3.12.3. Falta repetirlo en Windows. La última modificación de #31 (`1c56ddb`: documentación y una advertencia en `model_status.py`) aún no la ha revisado la auditoría.
+
+Cambios propios de la candidata: la resolución de los conflictos, `tests/test_context_availability_integration.py` y el índice de copias sin las entradas que #33 sustituye.
+
+## Orden de fusión recomendado
+
+**Opción recomendada:** fusionar la candidata de una vez, con un commit de fusión y sin *squash*. Es la única combinación probada entera y evita repetir a mano los conflictos.
+
+**Si se prefiere PR por PR:**
+1. #7 y luego #32: solo documentación, configuración y CI.
+2. #4, #5 y #31, en ese orden. #5 no debe quedar sin #31, que lleva sus correcciones.
+3. #29, resolviendo el conflicto descrito abajo.
+4. #28, #33 y #30.
+
+En ambos casos, después se repite la suite sobre main. Cada fusión necesita la aceptación de Romel.
+
+**Conflicto conocido entre #4 y #29**, en `src/patterns/evidence.py` y `CHANGELOG.md`. En `evidence.py` hay que conservar las dos partes: el `return` de #29, que elimina `_available`, y la función `attach_empty_timeframe` de #4. Las dos funciones crean las mismas columnas, con y sin `available_at`.
 
 **Fallo encontrado al combinar #29 y #33, ya corregido.** La unión entre timeframes fallaba si las fechas venían en resoluciones distintas (nanosegundos y microsegundos), algo que pandas 3 permite. Ninguna de las dos ramas lo mostraba por separado. #29 lo corrige en `246ebbc` con una prueba. La sintética 4/4 de la última fila se midió con esa misma corrección en `evidence.py`, antes de fusionar los últimos commits de #29 y #33.
 
-Al integrar hay que añadir una prueba que ninguna rama puede tener por separado: un timeframe de contexto vacío (#4) con barras que traen `available_at` (#29). La auditoría comprobó ese caso a mano y funciona.
+La candidata añade la prueba que ninguna rama podía tener por separado: un timeframe de contexto vacío (#4) con barras que traen `available_at` (#29). Falla si se vuelve a unir por hora de cierre.
 
 ## Componentes y pruebas
 
