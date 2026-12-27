@@ -1,0 +1,6 @@
+# Recommended stack: no Qlib, current MLflow and pandas.
+scikit-learn
+pandas
+pyarrow
+mlflow
+pytest
