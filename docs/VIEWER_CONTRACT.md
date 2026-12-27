@@ -41,8 +41,15 @@ Filtrar el snapshot completo en un instante da lo mismo que recalcular todo con 
 
 Los errores tienen la forma `{"error": {"code", "message"}}`. Los códigos son `unknown_context` y `feed_unavailable` (404), e `invalid_as_of`, `as_of_out_of_range` e `insufficient_history` (422). Pedir `iex` o `sip` responde 404; nunca se entregan datos sintéticos en su lugar.
 
-## Pendiente al conectar datos reales
+## Conexión con el contrato de barras (#11)
 
-- Leer `BarDataset` y `BarMeta` del contrato de datos (#10 a #12) en lugar de `fixtures.py`.
-- El motor une los marcos de contexto por `close_time`, no por `available_at`. Con los datos sintéticos la paridad se cumple porque las entradas ya llegan recortadas en `as_of`. Con datos reales hay que repetir esa prueba antes de aceptar el visor, sobre todo en 1H y 4H.
-- `current` y `stale` están definidos, pero todavía no hay una regla que decida cuándo un dato quedó desactualizado.
+`dataset_snapshot` recibe los `BarDataset` del PR #29 y produce este mismo snapshot. Rechaza series que no compartan activo, sesión, feed, ajuste, fuente y moneda (`mixed_sources`), y fechas posteriores a la descarga. Las barras incompletas no llegan al motor y se cuentan en `partial_bars_excluded`.
+
+La prueba `test_filtering_equals_recomputing_with_the_bar_contract` aplica la regla temporal sobre ese contrato con feriados, cierres adelantados y bloques cortos. Se omite mientras `src/data/bar_contract.py` no esté en la rama. Necesita también el cambio de `src/patterns/evidence.py` del PR #29, que une los marcos de contexto por `available_at`.
+
+`state` es `stale` cuando la última barra se publicó hace más de 4 días, u 11 en 1Week. Es un margen que cubre un fin de semana largo, no una consulta al calendario.
+
+## Pendiente
+
+- Servir `iex` y `sip` desde la API cuando se apruebe la fuente de datos (#10, #12).
+- Repetir la prueba temporal con datos reales descargados.

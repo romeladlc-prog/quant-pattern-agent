@@ -2,13 +2,15 @@
 from __future__ import annotations
 
 import copy
+from types import SimpleNamespace
 
+import numpy as np
 import pandas as pd
 import pytest
 
 from src.viewer import fixtures
 from src.viewer.contract import ContractError, validate_snapshot
-from src.viewer.snapshot import SnapshotError, synthetic_snapshot
+from src.viewer.snapshot import SnapshotError, dataset_snapshot, synthetic_snapshot
 
 NY = "America/New_York"
 
@@ -124,3 +126,74 @@ def test_api_never_serves_fixtures_as_market_data():
         assert answer.status_code == 200 and answer.json()["context"]["is_synthetic"]
     finally:
         service.close()
+
+
+def contract_datasets(ingested, **changes):
+    """Invented bars in the shape of ``BarDataset``, for branches without ``src.data.bar_contract``."""
+    out = {}
+    for timeframe, bars in fixtures.load("NVDA", ingested).bars.items():
+        from src.patterns.evidence import bar_close_times
+        frame = bars.assign(open_time=bars.timestamp, close_time=bar_close_times(bars, timeframe),
+                            availability_basis="reconstructed", is_complete=True)
+        meta = dict(symbol="TEST", timeframe=timeframe, session="regular", feed="sip", adjustment="raw", source="alpaca",
+                    currency="USD", ingested_at=ingested, calendar="test", data_version="sip-raw-test")
+        out[timeframe] = SimpleNamespace(bars=frame, meta=SimpleNamespace(**{**meta, **changes.get(timeframe, {})}))
+    return out
+
+
+def test_dataset_snapshot_labels_market_data_and_counts_partial_bars():
+    end = at("2024-03-15 21:00")
+    datasets = contract_datasets(end)
+    del datasets["4Hour"]
+    datasets["1Week"].bars.loc[datasets["1Week"].bars.index[-1], "is_complete"] = False
+    snapshot = dataset_snapshot(datasets, "1Week", as_of=end)
+    assert (snapshot["context"]["feed"], snapshot["context"]["is_synthetic"]) == ("sip", False)
+    assert snapshot["data_status"]["partial_bars_excluded"] == 1
+    assert snapshot["data_status"]["state"] == "current"
+    late = contract_datasets(end + pd.Timedelta(days=30))
+    for dataset in late.values():
+        dataset.bars = dataset.bars.loc[dataset.bars.available_at <= end]
+    assert dataset_snapshot(late, "1Week", as_of=end + pd.Timedelta(days=30))["data_status"]["state"] == "stale"
+
+
+@pytest.mark.parametrize("changes", [{"1Day": {"feed": "iex"}}, {"1Day": {"adjustment": "split"}}, {"1Day": {"symbol": "X"}}])
+def test_dataset_snapshot_rejects_mixed_sources(changes):
+    end = at("2024-03-15 21:00")
+    with pytest.raises(SnapshotError) as caught:
+        dataset_snapshot(contract_datasets(end, **changes), "1Week", as_of=end)
+    assert caught.value.code == "mixed_sources"
+
+
+def test_dataset_snapshot_never_answers_beyond_the_download():
+    end = at("2024-03-15 21:00")
+    with pytest.raises(SnapshotError) as caught:
+        dataset_snapshot(contract_datasets(end), "1Week", as_of=end + pd.Timedelta(seconds=1))
+    assert caught.value.code == "as_of_out_of_range"
+
+
+@pytest.mark.parametrize("timeframe,when", [("1Week", "2024-07-03 12:00"), ("1Day", "2024-07-05 20:15"), ("4Hour", "2024-07-05 11:00")])
+def test_filtering_equals_recomputing_with_the_bar_contract(timeframe, when):
+    """Same rule over the real contract of #11: holidays, early closes and short blocks included."""
+    contract = pytest.importorskip("src.data.bar_contract")
+    calendar = pytest.importorskip("src.data.market_calendar")
+    start, end = pd.Timestamp("2022-06-01", tz=NY), pd.Timestamp("2024-08-10", tz=NY)
+    rng = np.random.default_rng(3)
+
+    def raw(stamps):
+        close = 100*np.exp(np.cumsum(rng.normal(0, .015, len(stamps))))
+        opened = np.r_[100, close[:-1]]
+        index = pd.MultiIndex.from_product([["TEST"], pd.DatetimeIndex(stamps)], names=["symbol", "timestamp"])
+        return pd.DataFrame({"open": opened, "high": np.maximum(opened, close)*1.004, "low": np.minimum(opened, close)*.996,
+                             "close": close, "volume": rng.integers(1000, 9000, len(stamps)).astype(float)}, index=index)
+
+    days = calendar.sessions(start.date(), end.date())
+    daily = raw(pd.DatetimeIndex([pd.Timestamp(d, tz=NY) for d in days]).tz_convert("UTC"))
+    quarters = raw([s for d in days[-160:] for s in pd.date_range(*calendar.session_bounds(d), freq="15min", inclusive="left")])
+    options = dict(symbol="TEST", start=start, end=end, feed="sip", adjustment="raw", ingested_at=end.tz_convert("UTC"))
+    datasets = {tf: contract.build_dataset(quarters if tf == "4Hour" else daily, timeframe=tf, **options)
+                for tf in ("4Hour", "1Day", "1Week")}
+    stamp = at(when)
+    instant = int(stamp.timestamp())
+    full = dataset_snapshot(datasets, timeframe, as_of=end.tz_convert("UTC"))
+    past = known_by(dataset_snapshot(datasets, timeframe, as_of=stamp), instant)
+    assert past["bars"]["close"] and known_by(full, instant) == past

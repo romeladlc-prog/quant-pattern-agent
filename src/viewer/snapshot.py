@@ -25,6 +25,8 @@ from . import fixtures
 from .contract import SCHEMA_VERSION, TIMEFRAMES, validate_snapshot
 
 MIN_BARS = 60
+# Longest normal wait for a new bar: a holiday weekend, and for weekly bars one more week.
+STALE_AFTER = {"1Day": pd.Timedelta(days=4), "1Week": pd.Timedelta(days=11)}
 QUANT = {"1Day": QuantContextConfig()}
 INTRADAY_QUANT = QuantContextConfig(min_train=150, refit_every=42)
 
@@ -121,6 +123,12 @@ def _patterns(results, known: list[int]) -> list[dict]:
     return sorted(episodes.values(), key=lambda e: (e["detected_bar"], e["name"]))
 
 
+def _state(is_synthetic: bool, timeframe: str, as_of: pd.Timestamp, last: pd.Timestamp) -> str:
+    if is_synthetic:
+        return "synthetic"
+    return "stale" if as_of-last > STALE_AFTER.get(timeframe, STALE_AFTER["1Day"]) else "current"
+
+
 def _digest(payload) -> str:
     text = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
     return hashlib.sha256(text.encode()).hexdigest()
@@ -158,7 +166,7 @@ def build_snapshot(ticker: str, timeframe: str, source: pd.DataFrame, *, as_of: 
     payload = {
         "schema_version": SCHEMA_VERSION,
         "context": {"ticker": ticker, "timeframe": timeframe, "as_of": int(as_of.timestamp()), **context},
-        "data_status": {"state": "synthetic" if context["is_synthetic"] else "current",
+        "data_status": {"state": _state(context["is_synthetic"], timeframe, as_of, bars.available_at.iloc[-1]),
                         "last_available_at": known[-1], "complete_bars": len(bars),
                         "partial_bars_excluded": len(source)-len(bars)},
         "bars": {"open_time": opened, "close_time": _epoch(closes), "available_at": known, **columns},
@@ -193,3 +201,39 @@ def synthetic_snapshot(ticker: str, timeframe: str, as_of: pd.Timestamp | None =
         context={"session": "regular", "feed": "synthetic", "adjustment": "none", "source": "fixture",
                  "currency": "USD", "is_synthetic": True, "calendar": "weekdays_no_holidays",
                  "availability_basis": "reconstructed", "data_version": fixtures.VERSION})
+
+
+def dataset_snapshot(datasets: dict[str, object], timeframe: str, *, as_of: pd.Timestamp,
+                     benchmark: object | None = None) -> dict:
+    """Snapshot of market data that follows the bar contract of #11.
+
+    ``datasets`` maps each timeframe to a ``BarDataset`` (``bars`` and ``meta``).
+    Bars not available at ``as_of`` never reach the engine.
+    """
+    chosen = datasets[timeframe]
+    meta = chosen.meta
+    series = ("symbol", "session", "feed", "adjustment", "source", "currency")
+    for tf, other in datasets.items():
+        if other.meta.timeframe != tf or any(getattr(other.meta, k) != getattr(meta, k) for k in series):
+            raise SnapshotError("mixed_sources", f"La serie {tf} no comparte origen con {timeframe}.", 422)
+    if benchmark is not None and any(getattr(benchmark.meta, k) != getattr(meta, k)
+                                     for k in ("timeframe", *series[1:])):
+        raise SnapshotError("mixed_sources", "La referencia no comparte origen con el activo.", 422)
+    if as_of > meta.ingested_at:
+        raise SnapshotError("as_of_out_of_range", f"Los datos se descargaron el {meta.ingested_at.isoformat()}.", 422)
+
+    def known(dataset) -> pd.DataFrame:
+        bars = dataset.bars
+        return bars.loc[bars.is_complete & (bars.available_at <= as_of)].reset_index(drop=True)
+
+    bars = chosen.bars
+    # Incomplete bars stay in the source only so that the snapshot can count them as excluded.
+    source = bars.loc[(bars.available_at <= as_of) | (~bars.is_complete & (bars.open_time <= as_of))]
+    basis = "reconstructed" if (known(chosen).availability_basis == "reconstructed").any() else "observed"
+    return build_snapshot(
+        meta.symbol, timeframe, source, as_of=as_of,
+        benchmark=None if benchmark is None else known(benchmark),
+        context_bars={tf: known(other) for tf, other in datasets.items() if tf != timeframe},
+        context={"session": meta.session, "feed": meta.feed, "adjustment": meta.adjustment, "source": meta.source,
+                 "currency": meta.currency, "is_synthetic": False, "calendar": meta.calendar,
+                 "availability_basis": basis, "data_version": meta.data_version})
