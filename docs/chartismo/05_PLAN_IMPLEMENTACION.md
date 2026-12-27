@@ -9,7 +9,7 @@ No empieza hasta que el OWNER apruebe las decisiones del [resumen](README.md#dec
 | 1 | Contrato de figura y banco de pruebas en `tests/` | 16 | Aprobación | Patrones | Suite actual intacta. Umbrales y criterios congelados por escrito antes de medir |
 | 2 | Velas con TA-Lib opcional | 12 | 1 | Patrones | 0 cambios al añadir barras. Quant funciona sin TA-Lib. Aviso BSD y versión fijada |
 | 3 | Hombro-cabeza-hombro, dobles, rectángulo y líneas | 43 | 1 | Patrones | 0 cambios al añadir barras, invariancia a la escala, recall ≥ 0,70 por figura en series sintéticas nuevas |
-| 4 | Filtro de azar y validación real | 25 | 3 | Ciencia | Ver la puerta de decisión |
+| 4 | Filtro de figuras falsas y validación real | 25 | 3 | Ciencia | Ver la puerta de decisión |
 | 5 | Motor, API y visor | 22 | 1 para el contrato; 3 para datos | Backend y visor | Las siete familias dan el mismo resultado que antes. La figura aparece solo desde `available_at` |
 | 6 | Documentación y revisión independiente | 8 | 2 a 5 | Auditoría #8 | Dictamen sobre el SHA exacto, por alguien distinto del autor |
 
@@ -17,13 +17,15 @@ La entrega 2 y el inicio de la 5 pueden ir en paralelo con la 3.
 
 ## Puerta de decisión
 
-Umbrales propuestos; se congelan en la entrega 1, antes de ver resultados:
+Umbrales propuestos; se congelan en la entrega 1, antes de ver resultados. Se aplican a las cinco figuras de la etapa 1: hombro-cabeza-hombro, su inverso, doble techo, doble suelo y rectángulo.
 
-- Como máximo 5 figuras falsas por cada 1.000 barras de azar (hoy el prototipo da 40).
-- En datos reales, frecuencia mayor que en velas desordenadas, con un intervalo del 95 % que excluya la igualdad. Se mide por figura y con activos o fechas no usados aquí.
-- Precisión de al menos 0,60 frente a un etiquetado ciego de unas 200 ventanas. Hacen falta dos personas que etiqueten, unas 2 o 3 horas cada una.
+1. **Falsas alarmas:** como máximo 5 por cada 1.000 barras de paseo aleatorio, **sumando las cinco figuras** (hoy el prototipo da 40 con doce).
+2. **Recall sintético:** al menos 0,70 por figura, con series nuevas.
+3. **Precisión real:** etiquetado ciego de 250 ventanas de activos o fechas no usados aquí: 40 detecciones de cada figura y 50 ventanas sin detección mezcladas. Dos personas etiquetan por separado, unas 3 horas cada una, y se informa su acuerdo. La figura pasa si el límite inferior de su intervalo, corregido por las cinco comparaciones (Holm), supera 0,50. Con 40 ventanas eso exige acertar cerca de tres de cada cuatro.
 
-La figura que no cumpla se queda como dibujo experimental o se retira. Si no cumple ninguna, no se hace la etapa 2. Pasar la puerta demuestra que se detecta bien la figura, **no que prediga precios**: eso corresponde a #17 y #18.
+Cada figura pasa o no por separado; la que no pasa queda como dibujo experimental o se retira. **La etapa 2 se propone solo si pasan al menos tres de las cinco.**
+
+La frecuencia frente a velas desordenadas se informa, pero no decide: un control mostró que puede rechazar un detector que funciona. Pasar la puerta demuestra que se detecta bien la figura, **no que prediga precios**: eso corresponde a #17 y #18.
 
 ## Etapa 2: 79 horas, solo si se pasa la puerta
 

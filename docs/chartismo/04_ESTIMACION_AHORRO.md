@@ -45,20 +45,33 @@ Los demás no tienen código aprovechable por licencia o por método, así que s
 
 ## Escenarios
 
+Son dos preguntas distintas y se muestran por separado.
+
+**Cuánto se ahorra al reutilizar.** Lo desfavorable es que programar resulte barato y reutilizar, caro.
+
 | | Conservador | **Probable** | Optimista |
 |---|---|---|---|
-| Supuesto | Programar cuesta 20 % menos y reutilizar 20 % más | Valores de las tablas | Lo contrario |
-| Todo propio | 194 h | **243 h** | 292 h |
-| Ahorro por reutilizar | 4 h | **38 h** | 85 h |
-| Total | 190 h | **205 h** | 207 h |
-| Ahorro sobre el total | 2 % | **16 %** | 29 % |
+| Programar desde cero | −20 % | tablas | +20 % |
+| Reutilizar | +20 % | tablas | −20 % |
+| Ahorro, abandonando a tiempo lo que no compensa | 4 h | **38 h** | 85 h |
+| Ahorro, sin abandonar nada | −9 h | **38 h** | 85 h |
 
-Si reutilizar una pieza no compensa, se abandona y solo se pierde su auditoría. En el escenario conservador eso ocurre con todas menos TA-Lib: **es el único ahorro que resiste los tres escenarios**.
+En el escenario conservador solo compensa TA-Lib: **es el único ahorro que resiste los tres**.
+
+**Cuánto cuesta el motor con la combinación recomendada.** Lo desfavorable es que todo cueste más.
+
+| | Favorable (−20 %) | **Probable** | Desfavorable (+20 %) | Desfavorable y el filtro cuesta el doble |
+|---|---|---|---|---|
+| Etapa 1 | 101 h | **126 h** | 151 h | 181 h |
+| Etapa 2 | 63 h | **79 h** | 95 h | 119 h |
+| Total | 164 h | **205 h** | 246 h | 300 h |
+
+El ±20 % es un supuesto, no un intervalo estadístico.
 
 ## Lo que ahorra más que copiar código
 
-- **Etapas.** La primera cuesta 126 h. Si las figuras no superan al azar, se evitan las otras 79 h.
+- **Etapas.** La primera cuesta 126 h. Si las figuras no pasan la puerta, se evitan las otras 79 h.
 - **Lo que Quant ya tiene.** Repetir estados, dibujos del visor y banco de pruebas costaría unas 58 horas más. No se cuentan como ahorro de esta auditoría.
 - **Descartes.** La combinación C costaría unas 58 horas más que la recomendada.
 
-La parte que menos se conoce es el filtro (45 h): ningún repositorio lo resuelve y podría desviarse más del 20 %.
+La parte que menos se conoce es el filtro (45 h): ningún repositorio lo resuelve y podría desviarse más del 20 %; por eso la última columna.

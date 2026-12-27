@@ -1,0 +1,50 @@
+{
+ "series": 12,
+ "figures_per_series": 10,
+ "figuras plantadas": {
+  "neurotrader888": {
+   "ratio": 1.15,
+   "ci95": [
+    1.07,
+    1.23
+   ]
+  },
+  "prototipo Quant (candidato)": {
+   "ratio": 0.66,
+   "ci95": [
+    0.59,
+    0.72
+   ]
+  },
+  "prototipo Quant (confirmado)": {
+   "ratio": 0.62,
+   "ci95": [
+    0.55,
+    0.69
+   ]
+  }
+ },
+ "paseos aleatorios": {
+  "neurotrader888": {
+   "ratio": 0.97,
+   "ci95": [
+    0.92,
+    1.02
+   ]
+  },
+  "prototipo Quant (candidato)": {
+   "ratio": 1.08,
+   "ci95": [
+    0.99,
+    1.19
+   ]
+  },
+  "prototipo Quant (confirmado)": {
+   "ratio": 1.06,
+   "ci95": [
+    0.96,
+    1.19
+   ]
+  }
+ }
+}

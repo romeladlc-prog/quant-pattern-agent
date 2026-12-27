@@ -21,6 +21,7 @@ python poc/chart_patterns/run_real.py --csv-dir CARPETA_CSV --out real.json
 | `causal_geometry.py` | Prototipo desechable sobre los swings causales de Quant |
 | `evaluate.py` | Repetición barra a barra, emparejamiento y métricas |
 | `cprl_bridge.cpp`, `build_cprl.sh` | Puente para ejecutar ChartPatternRecognitionLib sin modificarla |
+| `run_control.py` | Control: la relación con velas desordenadas no mide si hay figuras |
 | `estimate.py` | Aritmética de las horas del informe |
 | `results/` | Resultados agregados que cita el informe |
 | `run_*.py` | Mediciones sintética, de líneas, de velas y con barras reales |

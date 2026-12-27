@@ -4,7 +4,8 @@
 
 There is no ground truth here, so no precision or recall is reported. Instead
 each count is compared with surrogates: the same candles in random order, which
-keep the return distribution and destroy any figure. Nothing is measured after
+keep the return distribution and destroy any figure. That ratio is descriptive
+only: run_control.py shows it can fall below 1 on series full of figures. Nothing is measured after
 a detection. By default only 12 assets and 2016-2019 are read, so later data
 stay clean for a real usefulness test. Only aggregates are written.
 """

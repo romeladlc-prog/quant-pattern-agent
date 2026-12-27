@@ -43,3 +43,10 @@ for k in (-.2, 0, .2):
     rest = own*(1+k)
     print(f"k={k}: all in-house {build+rest:.0f}, own part {rest:.0f}, saving {s:.0f}, "
           f"total {build+rest-s:.0f}, share {100*s/(build+rest):.0f}%, of detectors {100*s/build:.0f}%")
+
+# Cost range of the recommended option: everything moves together, and the
+# filter (25 h in stage 1, 20 h in stage 2) may take twice as long.
+STAGES = {"etapa 1": (126, 25), "etapa 2": (79, 20)}
+for name, (hours, filtering) in STAGES.items():
+    print(name, [round(hours*k) for k in (.8, 1, 1.2)], round((hours+filtering)*1.2))
+print("sin abandonar", [round(sum(r[0]*(1+k)-sum(r[1:])*(1-k) for r in CORE.values())) for k in (-.2, 0, .2)])

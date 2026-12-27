@@ -8,16 +8,16 @@
 |---|---|---|---|---|---|---|---|
 | Prototipo Quant, confirmado | 0,14 | 0,81 | 0,24 (0,22–0,27) | 0 | 40,1 | 0 % | 183 |
 | ChartPatternRecognitionLib, confirmado | 0,14 | 0,44 | 0,21 (0,17–0,26) | +1 | 12,6 | 0 % | 391 |
-| stock-pattern | 0,34 | 0,11 | 0,17 (0,11–0,24) | −1 | 2,6 | 0 % | 7.232 |
+| stock-pattern | 0,34 | 0,11 | 0,17 (0,11–0,24) | −1 | 2,6 | no medido | 7.232 |
 | Prototipo Quant, candidato | 0,09 | 0,71 | 0,15 (0,13–0,17) | −6 | 58,4 | 0 % | 192 |
 | crypto-chart-patterns | 0,05 | 0,57 | 0,09 (0,07–0,10) | −4 | 105,6 | 0,4 % | 668 |
 | neurotrader888 | 0,04 | 0,47 | 0,07 (0,05–0,09) | 0 | 22,8 | 0 % | 30 |
 | price-action-lib | 0,01 | 0,35 | 0,02 (0,02–0,02) | −6 | 256,1 | 32 % | 1.460 |
-| TradingPatternScanner | 0,01 | 0,76 | 0,01 (0,01–0,02) | −11 | 252,3 | 0 % | 31 |
+| TradingPatternScanner | 0,01 | 0,76 | 0,01 (0,01–0,02) | −11 | 252,3 | no medido | 31 |
 
 `chart_patterns` se midió aparte por lento, en 70 series: ningún acierto.
 
-Por figura, el promedio esconde lo útil:
+**El F1 global no sirve para ordenar bibliotecas.** Los aciertos se cuentan solo en las figuras que cada una declara, pero las falsas alarmas en las 360 series, lo que perjudica a las que declaran pocas, como neurotrader888. «Desaparecen» se mide repitiendo barra a barra e incluye figuras cuyo borde solo se mueve; en neurotrader888 y el prototipo el 0 % se apoya en las comprobaciones con barras reales. La elección se basa en la tabla por figura:
 
 | Figura | Mejor opción MIT | Precisión / recall | Prototipo confirmado |
 |---|---|---|---|
@@ -58,7 +58,16 @@ SIP, diarias, 01/01/2016 a 31/12/2019: AAPL, ADBE, AMD, AMZN, AVGO, BAC, COST, C
 
 \* Solo las últimas 200 barras de cada activo. `stock-pattern` no corre en Windows y ChartPatternRecognitionLib se añadió después: ninguno se midió con datos reales.
 
-- **La frecuencia de las figuras no distingue mercado de azar.** No prueba que sean inútiles, pero sí que un detector sin filtro no aporta evidencia. Un [estudio clásico](https://www.nber.org/papers/w7613) compara también con series simuladas y encuentra información en algunas figuras; aquí no se ha comprobado.
+- **Esta relación es solo descriptiva y no indica si hay figuras.** Lo comprueba un control con [`run_control.py`](../../poc/chart_patterns/run_control.py): en series repletas de figuras plantadas, el prototipo confirmado encuentra *menos* que en sus velas desordenadas.
+
+  | Relación original / desordenada (IC 95 %) | Con figuras plantadas | Paseos aleatorios |
+  |---|---|---|
+  | neurotrader888 | 1,15 (1,07–1,23) | 0,97 (0,92–1,02) |
+  | Prototipo, candidato | 0,66 (0,59–0,72) | 1,08 (0,99–1,19) |
+  | Prototipo, confirmado | 0,62 (0,55–0,69) | 1,06 (0,96–1,19) |
+
+- Las relaciones reales no llevan intervalo, porque solo se guardaron totales, y las marcadas con * salen de 2.400 barras.
+- Un [estudio clásico](https://www.nber.org/papers/w7613) mide si los rendimientos cambian después de la figura, no cuántas hay. Esa es la pregunta de #17.
 - **Dos detectores causales coinciden en 1 hombro-cabeza-hombro**, de 20 y 39. La definición exacta de la figura pesa más que la biblioteca.
 - Sin verdad de referencia no se informan precisión ni recall reales.
 
