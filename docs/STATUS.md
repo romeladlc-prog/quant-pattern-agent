@@ -16,7 +16,7 @@ Corte: 27/12/2026 UTC (26/12 en Lima). Lo edita solo el coordinador. GitHub prev
 | #7 | `3b3d2eb` | Plan y configuración | Revisión independiente |
 | #28 | `b6f79a3` | Visor inicial y purga | Navegador, SBOM, revisión |
 | #29 | `095e3ba` | Datos point-in-time y Alpaca SIP | Prueba con cuenta real, revisión |
-| #31, sobre #5 | `518f974` | Pronósticos futuros y snapshots causales | Datos reales, NOTICE de Talyx, revisión |
+| #31, sobre #5 | `3af9641` | Pronósticos futuros y snapshots causales | Datos reales, revisión |
 | #30, sobre #28 | `ce3882a` | Qlib frente a scikit-learn | Revisión |
 
 ## Frentes activos

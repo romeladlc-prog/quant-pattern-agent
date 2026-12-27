@@ -13,10 +13,11 @@ Comandos: `python -m pytest -q` y `python validate_patterns.py --synthetic`.
 | PR #5 (sobre #4) | `5f89ac6` | 116 aprobadas | 4/4 | 75 s / 120 s |
 | PR #28 | `b6f79a3` | 100 aprobadas y 5 subtests | 4/4 | 43 s / 160 s |
 | #5 + #28 + #7 + #29, combinación de prueba | sin publicar | 168 aprobadas y 5 subtests | 4/4 | no comparable |
+| La anterior + #31 (`3af9641`) | sin publicar | 206 aprobadas y 5 subtests | no repetida | no comparable |
 
 - La sintética usa 4 activos de 600 barras diarias. Los tiempos son de una sola ejecución en una máquina compartida, así que solo orientan.
 - El issue #6 cita 88 pruebas para main. Eran las de la Fase 7; la Fase 6.1 (PR #3) se fusionó después y hoy son 92.
-- La combinación suma exactamente las pruebas de cada rama: 116 + 8 + 44 = 168.
+- La combinación suma exactamente las pruebas de cada rama: 116 + 8 + 44 = 168. #31 añade 46, de las que 8 ya estaban en #28: 206. #31 no cambia `src/patterns`, así que la sintética no se repitió.
 
 ## Orden de integración
 
@@ -25,9 +26,7 @@ Comandos: `python -m pytest -q` y `python validate_patterns.py --synthetic`.
 3. #28 y #30. Se combinan sin conflicto de texto con lo demás.
 4. #7 y la rama de arranque, solo documentación y herramientas. No dependen de los anteriores.
 
-**Conflicto conocido entre #4 y #29**, en `src/patterns/evidence.py` y `CHANGELOG.md`. En `evidence.py` hay que conservar las dos partes: el `return` de #29, que elimina `_available`, y la función `attach_empty_timeframe` de #4. Con esa resolución pasan las 168 pruebas.
-
-**Conflicto conocido entre #29 y #31:** ambos crean `tests/test_talyx_adapted.py` con contenido distinto. Se pidió a #31 renombrar el suyo. #31 (`518f974`) no está en la combinación medida; su PR informa 162 pruebas aprobadas.
+**Conflicto conocido entre #4 y #29**, en `src/patterns/evidence.py` y `CHANGELOG.md`. En `evidence.py` hay que conservar las dos partes: el `return` de #29, que elimina `_available`, y la función `attach_empty_timeframe` de #4. Con esa resolución pasan las 168 pruebas, y las 206 con #31. Las dos funciones crean las mismas columnas, con y sin `available_at`.
 
 Falta una prueba que ninguna rama puede tener por separado: un timeframe de contexto vacío (#4) con barras que traen `available_at` (#29). Debe añadirse al integrar.
 
