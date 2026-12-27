@@ -30,6 +30,9 @@ def export(assets, start: str, end: str, feed: str, out: Path, timeframe: str = 
     from src.data.corporate_actions import adjust_as_of, download_actions
     raw = {a: download_dataset(a, start, end, timeframe, feed=feed) for a in assets}
     actions = download_actions(list(assets), date.fromisoformat(start), date.fromisoformat(end))
+    # Only splits are applied, so a repeated dividend record must not stop the export.
+    # Every other action still reaches adjust_as_of, which refuses what it cannot adjust.
+    actions = actions.loc[actions.type.ne("cash_dividend")]
     report, frames = {}, {}
     for asset, dataset in raw.items():
         adjusted = adjust_as_of(dataset, actions, dataset.bars.available_at.iloc[-1])

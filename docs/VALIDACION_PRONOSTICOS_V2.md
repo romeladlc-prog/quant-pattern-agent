@@ -67,7 +67,9 @@ ARM, NVDA, AMD, AVGO y QQQ, 1Day, 101 fechas de decisión, etiquetas hasta el 20
 
 "Sin diferencia clara" no demuestra que los modelos sean iguales: con 101 fechas y 24 comparaciones por familia, la prueba solo detecta diferencias grandes.
 
-**EGARCH no es utilizable así.** Falla en 24 filas por feed y a veces da varianzas absurdas, incluso a una barra. A más de una barra hay además un defecto del evaluador: con errores t de Student la varianza esperada de EGARCH no es finita (Nelson, 1991), y promediar simulaciones no la estima. No se corrige sobre este resultado: queda para el protocolo AC-06/2. Afecta poco al resto, porque solo quita 6 celdas comunes por horizonte y añade 4 comparaciones a la familia de Holm.
+**EGARCH no es utilizable así.** Falla o da un valor no finito en 24 filas por feed y a veces da varianzas absurdas, incluso a una barra. Los casos extremos son pocos y se concentran en NVDA y AVGO, entre el 2024-09-16 y el 2024-10-21. Aparecen con errores normales y con t de Student, y muchos tienen estado `ok`: el filtro de estado no basta. La causa no está determinada.
+
+A más de una barra hay además un defecto del evaluador: con errores t la varianza esperada de EGARCH no es finita (Nelson, 1991), y promediar simulaciones no la estima. No se corrige sobre este resultado: queda para el protocolo AC-06/2. Afecta poco al resto, porque solo quita 6 celdas comunes por horizonte y añade 4 comparaciones a la familia de Holm.
 
 ### Ejecución
 
@@ -109,6 +111,6 @@ Origen: [TalyxTerminal](https://github.com/TalyxTerminal/TalyxTerminal) en `d249
 
 ## 4. Pendiente
 
-1. Protocolo AC-06/2: quitar EGARCH a más de una barra o usar errores normales, y ampliar activos e historia para ganar potencia. SIP llega hasta 2016. Fijarlo antes de ejecutar.
+1. Protocolo AC-06/2: quitar EGARCH o fijar antes una regla que rechace pronósticos absurdos, y ampliar activos e historia para ganar potencia. SIP llega hasta 2016. Fijarlo antes de ejecutar.
 2. Ratificar umbrales, λ, paso, horizontes y familia de Holm.
 3. Revisión científica independiente. El autor no aprueba este trabajo.
