@@ -13,6 +13,18 @@
 - `arch_one_step`: comprobado que no cambia con datos futuros en `arch` 9.0.0.
 - Detalle: [docs/VALIDACION_PRONOSTICOS_V2.md](docs/VALIDACION_PRONOSTICOS_V2.md).
 
+## 2026-12-27 — V2: contrato de datos point-in-time (#10, #11, #12)
+
+- `src/data/bar_contract.py`: `available_at`, `is_complete` y `quality_flag` por barra; feed, ajuste, ingestión y hash por conjunto; revisiones por fecha de descarga; uniones por disponibilidad que fallan ante tiempos nulos.
+- `src/data/market_calendar.py`: feriados, cierres tempranos y horario de verano con `exchange_calendars`.
+- `src/data/corporate_actions.py`: ajuste por splits y dividendos vigentes en `decision_at`, retorno total, cambios de ticker y universos con sesgo declarado.
+- `src/data/alpaca_client.py`: `adjustment="raw"` explícito, corte SIP de 16 minutos, límite de llamadas y errores con causa. Nunca cambia de feed por su cuenta.
+- `download_historical_bars`: en cierres tempranos ya no incluye el post-market como sesión regular, y una semana sin la barra de alguna sesión queda incompleta. La validación de #4 y #5 se ejecutó antes de este cambio.
+- SIP es el feed predeterminado para datos históricos, por decisión de Romel. Las validaciones anteriores se hicieron con IEX. Un `ALPACA_DATA_FEED` ya definido en `.env` prevalece.
+- `src/patterns/evidence.py`: la unión entre timeframes usa `available_at` cuando las barras lo traen. Con barras antiguas no cambia nada.
+- `validate_alpaca_access.py`: prueba de acceso real con informe sin claves ni precios. Ejecutada con la cuenta de Romel: 12 de 12; resultados en `docs/DATA_SOURCES.md`.
+- Partes adaptadas de TalyxTerminal (Apache-2.0): `third_party/TalyxTerminal/README.md`.
+
 ## 2026-10-03 — Fase 4.1-R: revalidación de regímenes preparada (sin resultados reales)
 
 - `validate_regime_reproducibility.py` y `src/validation/regime_revalidation.py`: HMM2/Markov2 en 8 folds walk-forward más el corte original de 4.1, con convergencia estricta (`converged`/`not_converged`/`fit_failed`), reproducibilidad entre repeticiones con tolerancias documentadas, sensibilidad a semilla y acuerdo entre folds. Salidas en `phase4_1_revalidation/`. `phase4_1_results/` no se modifica.

@@ -30,7 +30,7 @@ El diagrama representa la evolución prevista. El visor de Fase 2 consume la Dat
 
 ## Fronteras actuales
 
-- `src/data/alpaca_client.py`: descarga y normaliza con el feed único `ALPACA_DATA_FEED` (`data_feed()`, IEX por defecto). 1Week se construye desde 1Day cerradas y marca `is_complete`. **RAW** es la respuesta del proveedor sin transformar, con su índice y campos originales. **NORMALIZED** es una copia ordenada con `timestamp` UTC y OHLCV, limitada al intervalo solicitado `[start, end)`, con filtros de sesión y agregación cuando procede. La normalización no altera RAW.
+- `src/data/alpaca_client.py`: descarga y normaliza con el feed único `ALPACA_DATA_FEED` (`data_feed()`, SIP por defecto). 1Week se construye desde 1Day cerradas y marca `is_complete`. **RAW** es la respuesta del proveedor sin transformar, con su índice y campos originales. **NORMALIZED** es una copia ordenada con `timestamp` UTC y OHLCV, limitada al intervalo solicitado `[start, end)`, con filtros de sesión y agregación cuando procede. La normalización no altera RAW.
 - `app.py`: visualiza barras NORMALIZED. No calcula decisiones.
 - `src/features/statistical_features.py`: features causales sobre NORMALIZED. Las ventanas incluyen la barra actual y anteriores, nunca futuras; los valores iniciales no definidos quedan `NaN`.
 - `src/models/`: familias separadas de retorno, volatilidad, estado espacial, regímenes y complejidad. Los change points son retrospectivos. `model_status.py` declara para qué está validado cada modelo; las capas futuras deben consultar `validated_models()` en lugar de elegir modelos por nombre. `src/validation/` genera folds temporales auditables.
