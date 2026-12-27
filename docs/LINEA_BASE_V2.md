@@ -15,7 +15,9 @@ Comandos: `python -m pytest -q` y `python validate_patterns.py --synthetic`.
 | #5 + #28 + #7 + #29, combinación de prueba | sin publicar | 168 aprobadas y 5 subtests | 4/4 | no comparable |
 | La anterior + #31 (`3af9641`) | sin publicar | 206 aprobadas y 5 subtests | no repetida | no comparable |
 | La anterior + #33 (`3538c3e`), con #29 en `246ebbc` | sin publicar | 235 aprobadas y 5 subtests | 4/4 | no comparable |
+| **Todas las ramas en los SHA auditados** | sin publicar | 257 aprobadas y 5 subtests | 4/4 | no comparable |
 
+- La última fila combina #5 `5f89ac6` (incluye #4), #29 `6173d53`, #31 `c1a13cb`, #28 `b6f79a3`, #33 `f507a34`, #30 `7879e8d` y #32 `45e821e` (incluye #7). Es la suite de `tests/`; no incluye las pruebas de interfaz de #33 ni las de `poc/ml_qlib`. Los únicos conflictos fueron los ya documentados entre #4 y #29.
 - La sintética usa 4 activos de 600 barras diarias. Los tiempos son de una sola ejecución en una máquina compartida, así que solo orientan.
 - El issue #6 cita 88 pruebas para main. Eran las de la Fase 7; la Fase 6.1 (PR #3) se fusionó después y hoy son 92.
 - La combinación suma exactamente las pruebas de cada rama: 116 + 8 + 44 = 168. #31 añade 46, de las que 8 ya estaban en #28: 206. #31 no cambia `src/patterns`, así que la sintética no se repitió.
@@ -49,5 +51,5 @@ Sin prueba que los importe directamente: `context/breadth.py`, `context/market_c
 
 ## Pendiente de #9
 
-- Repetir la combinación cuando #29, #31 y #33 cierren los hallazgos de la auditoría. Las cifras de arriba corresponden solo a los SHA indicados.
-- Benchmark de CPU, memoria y disco con 5 activos reales en el equipo de Romel, y después con 30 a 50. Conviene esperar a C8: hoy `build_dataset` tarda unos 43 s por activo con tres años de 15Min.
+- Repetir la combinación tras cualquier cambio en estas ramas. Las cifras corresponden solo a los SHA indicados.
+- Benchmark de CPU, memoria y disco con 5 activos reales en el equipo de Romel, y después con 30 a 50. C8, que lo frenaba, ya está cerrado en #29.

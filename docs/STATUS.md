@@ -8,18 +8,18 @@ Corte: 27/12/2026 UTC (26/12 en Lima). Lo edita solo el coordinador. GitHub prev
 
 ## Ramas y PR
 
-| PR | SHA | Contenido | Le falta |
+| PR | SHA revisado | Contenido | Dictamen o pendiente |
 |---|---|---|---|
 | main | `eee8c43` | Fases 1 a 7 | — |
-| #4 | `875b66b` | Fallo de prefijo | Repetir con precios ajustados por split |
-| #5, sobre #4 | `5f89ac6` | HMM2/Markov2 | Decisión de integración; hay cortes inestables |
+| #4 | `875b66b` | Fallo de prefijo | Conforme. Ver antes la repetición con precios ajustados (#13) |
+| #5, sobre #4 | `5f89ac6` | HMM2/Markov2 | Conforme con observaciones: D1 y D2 |
 | #7 | `3b3d2eb` | Plan y configuración de agentes | Aceptación de Romel |
 | #28 | `b6f79a3` | Visor inicial y purga | Purga conforme; el visor lo sustituye #33 |
-| #29 | `158f913` | Datos point-in-time y Alpaca SIP, probado con la cuenta real | Cerrar C1 y C2 |
-| #31, sobre #5 | `d7918da` | Pronósticos futuros y snapshots causales, con primera ejecución real | Cerrar C4, C5 y C6 |
-| #33, sobre #28 | `3538c3e` | Visor: tres vistas activas y cinco pendientes | C7 antes de conectar datos reales |
-| #30, sobre #28 | `ce3882a` | Qlib frente a scikit-learn: no adoptar | Precisar el motivo sobre `RollingGen` (C3) |
-| #32, sobre #7 | esta rama | Línea base, índice y estado | Volver a revisar C9 |
+| #29 | `6173d53` | Datos point-in-time y Alpaca SIP, probado con la cuenta real | Conforme. Falta aplicar SIP por defecto |
+| #31, sobre #5 | `c1a13cb` | Pronósticos futuros y snapshots causales, con primera ejecución real | Conforme |
+| #33, sobre #28 | `f507a34` | Visor: tres vistas activas y cinco pendientes | C7 parcial: cerrar antes de conectar datos reales |
+| #30, sobre #28 | `7879e8d` | Qlib frente a scikit-learn: no adoptar | Conforme |
+| #32, sobre #7 | `45e821e` | Línea base, índice y estado | Conforme. Después solo cambia documentación |
 
 ## Frentes activos
 
@@ -36,14 +36,17 @@ Modelos comprobados el 27/12/2026: el alias `opus` ejecuta `claude-opus-5-6` y `
 
 ## Bloqueantes
 
-- [Auditoría independiente](https://github.com/romeladlc-prog/quant-pattern-agent/issues/8#issuecomment-8108079865): 9 hallazgos medios, ninguno alto. No recomienda fusionar todavía ningún PR de código.
-- #4: repetir los patrones con precios ajustados. En RAW, los splits de NVDA y AVGO invalidan el resultado (#13).
+- [Auditoría independiente, segunda revisión](https://github.com/romeladlc-prog/quant-pattern-agent/issues/8#issuecomment-8108346538): cerrados C1 a C6, C8 y C9. Quedan C7 (#33), y D1 y D2 (#5).
+- Fusión: ningún PR tiene autorización de Romel. El dictamen no la sustituye.
+- D2 y #4: `validate_patterns.py` y `validate_regime_reproducibility.py` descargan RAW y no detectan splits.
 - Macro sin probar: falta `FRED_API_KEY`.
 - Las ejecuciones reales se hacen en el equipo de Romel; la nube no tiene credenciales.
 - #16 tiene una base sintética en #31; su cierre espera a #11 y #13. El ML real espera datos aptos.
 
 ## Próximo paso
 
-Cerrar los hallazgos de la auditoría en cada rama, volver a revisar por SHA y repetir la combinación. Nada se fusiona antes.
+1. Cerrar C7 en #33, y D1 y D2 para #5.
+2. Terminar la repetición de #4 con precios ajustados (#13).
+3. Pedir a Romel la decisión de fusión, en el orden de [LINEA_BASE_V2.md](LINEA_BASE_V2.md).
 
-Decisiones de Romel pendientes: licencia propia del repositorio (#8) y feed predeterminado, IEX o SIP (#10).
+Decidido por Romel: SIP es la fuente predeterminada de los datos históricos (27/12/2026 UTC); lo aplica el hilo de datos. Pendiente de Romel: licencia propia del repositorio (#8).
