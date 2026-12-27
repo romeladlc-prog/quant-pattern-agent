@@ -64,4 +64,14 @@ def test_rename_report_uses_listed_change_and_has_no_prices(monkeypatch):
     monkeypatch.setattr(check, "bars", bars)
     result = check.rename_check("OLD", "NEW")
     assert result["symbol_on_ok"] and result["mapped_equals_old_ticker"]
-    assert result["first_session_with_new_ticker"] == result["effective"] == "2025-05-15"
+    assert result["effective"] == "2025-05-15" and result["new_ticker_sessions_before_change"] == 0
+
+
+def test_published_check_separates_the_list_from_the_adjusted_bars(monkeypatch):
+    raw, _ = series()
+    twice = provider(adjust_as_of(raw, ACTIONS.iloc[:1].assign(cash=3.), LATE, dividends=True))
+    monkeypatch.setattr(check, "bars", lambda symbol, start, end, adjustment="raw": raw if adjustment == "raw" else twice)
+    monkeypatch.setattr(check, "download_actions", lambda *a: ACTIONS)
+    result = check.published_check("T", EX[0], 1.5)
+    assert result["listed_row_over_published"] == 1
+    assert result["implied_by_adjusted_bars_over_published"] == pytest.approx(2, abs=.02)

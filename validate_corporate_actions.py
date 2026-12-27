@@ -28,6 +28,9 @@ PAYERS = ("KO", "JPM", "XOM", "MSFT", "COST", "NVDA", "AVGO", "SPY", "QQQ")
 RENAMES = (("FB", "META"), ("ANTM", "ELV"), ("VIAC", "PARA"), ("SQ", "XYZ"))
 REUSED = ("META", "METV", "FB", date(2021, 11, 15))  # ticker, its former owner now, META's old ticker, day
 CENT = .01
+# Published amounts for the two ex-dates where Alpaca's adjusted bars and its own list differ.
+# https://stockanalysis.com/etf/spy/dividend/ and https://www.digrin.com/stocks/detail/QQQ/
+PUBLISHED = {("SPY", date(2026, 3, 20)): 1.797, ("QQQ", date(2022, 9, 19)): .5186}
 
 
 def utc_day(day: date) -> pd.Timestamp:
@@ -70,6 +73,20 @@ def compare_adjustment(raw: BarDataset, provider: BarDataset, ours: BarDataset,
             "rounding_bps": round(float(rounding.max()), 3), "ex_dates_outside_rounding": outside}
 
 
+def published_check(symbol: str, ex_date: date, published: float) -> dict:
+    """Listed amount and the one implied by the provider's adjusted bars, over the published one."""
+    start, end = ex_date - timedelta(days=20), ex_date + timedelta(days=20)
+    raw, provider = _closes(bars(symbol, start, end)), _closes(bars(symbol, start, end, "dividend"))
+    factor = provider / raw
+    before = factor.index < ex_date
+    implied = (1 - factor[before].median() / factor[~before].median()) * raw[before].iloc[-1]
+    actions = download_actions([symbol], start, end)
+    listed = actions.loc[actions.ex_date.eq(ex_date) & actions.type.eq("cash_dividend"), "cash"]
+    return {"symbol": symbol, "ex_date": str(ex_date), "rows_listed": len(listed),
+            "listed_row_over_published": round(float(listed.iloc[0] / published), 4),
+            "implied_by_adjusted_bars_over_published": round(float(implied / published), 4)}
+
+
 def dividend_check(symbol: str, start: date = START, end: date = LAST_DAY) -> dict:
     raw, provider = bars(symbol, start, end), bars(symbol, start, end, "all")
     actions = download_actions([symbol], start, end)
@@ -96,7 +113,7 @@ def _closes(data: BarDataset) -> pd.Series:
 
 def rename_check(old: str, new: str) -> dict:
     """Listed change, ``symbol_on`` and the provider's ``asof`` mapping around the change."""
-    actions = download_actions([old, new], START, LAST_DAY)
+    actions = download_actions([old, new], START, LAST_DAY)  # both tickers can be reused later
     change = actions.loc[actions.type.eq("name_change") & actions.symbol.eq(old) & actions.new_symbol.eq(new)]
     if len(change) != 1:
         raise ValueError(f"Se esperaba un cambio {old} a {new} y hay {len(change)}.")
@@ -104,13 +121,15 @@ def rename_check(old: str, new: str) -> dict:
     start, end = day - timedelta(days=30), day + timedelta(days=30)
     before = mc.sessions(start, day - timedelta(days=1))[-1]
     only_new = download_actions([new], START, LAST_DAY)
-    mapped, unmapped = _closes(bars(new, start, end)), _closes(bars(new, start, end, asof="-"))
+    mapped = _closes(bars(new, start, end, asof=str(end)))
+    literal = _closes(bars(new, start, end, asof="-"))
+    earlier = [d for d in literal.index if d < day]
     former = _closes(bars(old, start, end, asof=str(before)))
     common = mapped.index.intersection(former.index)
     common = common[common < day]
     return {"change": f"{old}->{new}", "effective": str(day),
-            "first_session_with_new_ticker": str(unmapped.index.min()) if len(unmapped) else None,
-            "symbol_on_ok": symbol_on(actions, new, before) == old and symbol_on(actions, new, day) == new,
+            "new_ticker_sessions_before_change": len(earlier),
+            "symbol_on_ok": symbol_on(actions, new, before, end) == old and symbol_on(actions, new, day, end) == new,
             "found_asking_only_new_ticker": bool((only_new.type.eq("name_change") & only_new.symbol.eq(old)).any()),
             "sessions_mapped": len(mapped), "sessions_expected": len(mc.sessions(start, end)),
             "sessions_before_compared": len(common),
@@ -133,6 +152,7 @@ def run() -> dict:
     checks = []
     plan = [(f"dividendos_{s}", lambda s=s: dividend_check(s)) for s in PAYERS]
     plan += [(f"ticker_{a}_{b}", lambda a=a, b=b: rename_check(a, b)) for a, b in RENAMES]
+    plan += [(f"publicado_{s}_{d}", lambda s=s, d=d, x=x: published_check(s, d, x)) for (s, d), x in PUBLISHED.items()]
     plan += [("ticker_reutilizado_META", lambda: reused_ticker_check(*REUSED))]
     for name, action in plan:
         try:

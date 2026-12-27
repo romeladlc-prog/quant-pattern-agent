@@ -48,4 +48,24 @@ Diferencias entre IEX y SIP en SPY, NVDA y AVGO (500 barras 1Day y 1.118 de 15Mi
 
 Los gaps diarios son casi los mismos en ambos feeds (NVDA: 438 en IEX y 442 en SIP). En estos tres activos, el exceso de gaps no se explica por IEX, sino que apunta al umbral del detector. Son activos muy líquidos: el resultado no se extiende a los demás sin medirlo.
 
-Los permisos de almacenamiento y redistribución siguen sin verificar: RAW se guarda solo en `data_store/`, fuera de Git, y no se publica.
+### Derechos de uso de los datos de Alpaca (lectura del 2026-12-26, hora de Lima)
+
+Se leyó el texto completo de los tres contratos. No es asesoría legal.
+
+| Documento | Qué dice |
+|---|---|
+| [Customer Agreement](https://files.alpaca.markets/disclosures/library/AcctAppMarginAndCustAgmt.pdf) (V26.2026.07), sección 30 | No reproducir, distribuir, vender ni explotar comercialmente los datos sin permiso escrito de Alpaca. No menciona el almacenamiento propio ni el aprendizaje automático. |
+| [Terms and Conditions](https://files.alpaca.markets/disclosures/library/TermsAndConditions.pdf) (sin fecha; archivo de 2021) | Uso personal y no comercial. No copiar el contenido a otro medio para publicarlo o distribuirlo. |
+| [Master Market Data Services User Agreement](https://files.alpaca.markets/disclosures/library/Alpaca+-+Market+Data+-+Master+Services+Agreement.pdf) (2026-10-19) | No redistribuir datos, tampoco derivados o retrasados (1, 6(b) y 9(a)). Los análisis, modelos y señales propios se pueden usar si no contienen los datos ni permiten recalcularlos (1 y 6(c)). Al terminar, borrar los datos en 5 días hábiles, copias históricas incluidas (20(d)). **No usar los datos para entrenar, ajustar o evaluar un «AI Tool» sin permiso expreso (9(i)); la definición incluye cualquier modelo de aprendizaje automático, propio o de terceros (1).** |
+| [Soporte de Alpaca](https://alpaca.markets/support/redistribute-alpaca-api) | No se pueden redistribuir los datos de la API. |
+| [Foro de Alpaca](https://forum.alpaca.markets/t/sip-data-collection/19863) (2026-10-15) | El usuario `Dan_Whitnable_Alpaca` responde que sí a guardar datos en local para investigación, backtesting e informes, con uso personal y no comercial. Es una respuesta informal, no un permiso contractual. |
+
+**Qué contrato se aplica.** Según la sección 2(b) del Master Agreement, los datos recibidos a través de una cuenta de corretaje, plan Basic incluido, siguen bajo los contratos de esa cuenta hasta que Alpaca avise de lo contrario. Una cuenta solo de datos sí queda bajo el Master Agreement. Los textos no aclaran el caso de una cuenta que solo opera en simulación. El tipo de cuenta del proyecto está pendiente de confirmar.
+
+Reglas del proyecto mientras tanto:
+
+- RAW y barras derivadas se guardan solo en local (`data_store/`), fuera de Git. No se publican, tampoco en capturas o fixtures con precios reales.
+- Se publican solo resultados agregados de los que no se puedan recalcular los precios.
+- El uso de datos de Alpaca para entrenar o evaluar modelos de aprendizaje automático (#22, #24) queda pendiente de saber qué contrato rige. El texto no aclara si la prohibición alcanza a modelos estadísticos como HMM o GARCH.
+
+El 2026-12-26 se revisaron los archivos de todas las ramas y PR, su historial, y los issues y comentarios: no se encontraron barras ni precios de Alpaca.
