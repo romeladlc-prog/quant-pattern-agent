@@ -1,0 +1,29 @@
+TalyxTerminal
+Copyright 2026 the TalyxTerminal authors
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+This product includes or builds on the following third-party software. Each component
+keeps its own copyright and license.
+
+Charting
+  TradingView Lightweight Charts — Copyright TradingView, Inc. (https://www.tradingview.com/)
+  Apache License 2.0. TalyxTerminal's charts are rendered with this library.
+
+Indicator engine
+  PyneCore — Apache License 2.0.
+  Distributed in modules/chart/backend/engine_materials/ as a wheel built with TalyxTerminal's
+  patches (version suffix "talyx").
+
+Quant scientific stack (installed from package registries via pyproject.toml and uv.lock)
+  skfolio — BSD 3-Clause License.
+  scikit-learn — BSD 3-Clause License.
+  LightGBM — MIT License.
+  XGBoost — Apache License 2.0.
+  CatBoost — Apache License 2.0.
+  statsmodels — BSD 3-Clause License.
+  CVXPY — Apache License 2.0.
+
+Other Python and JavaScript dependencies are installed from their package registries
+(see pyproject.toml, uv.lock, web/package.json and web/package-lock.json) and are used
+under their respective licenses.

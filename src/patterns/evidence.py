@@ -7,8 +7,9 @@ Row i holds only what is known at the close of bar i:
 * breakout events come from Phase 6.1 ``detect_breakouts`` (each tested
   against levels known at bar i-1) and are attached to the bar where observed;
 * quant and external context are supplied already aligned and causal;
-* other timeframes join by ``close_time`` (only bars closed by this bar's close;
-  incomplete intraday blocks and weeks are dropped first).
+* other timeframes join by ``decision_at``: ``available_at`` when bars follow
+  ``src.data.bar_contract``, else ``close_time`` (legacy bars). Incomplete intraday
+  blocks and weeks are dropped first.
 """
 from __future__ import annotations
 
@@ -202,6 +203,12 @@ def build_evidence(bars: pd.DataFrame, timeframe: str, *, benchmark: pd.DataFram
     close = bars.close.astype(float).to_numpy()
     frame = bars[["timestamp", "open", "high", "low", "close", "volume"]].copy()
     frame["close_time"] = pd.to_datetime(bar_close_times(bars, timeframe), utc=True).set_axis(frame.index)
+    frame["decision_at"] = (pd.to_datetime(bars.available_at, utc=True).set_axis(frame.index)
+                            if "available_at" in bars else frame.close_time)
+    # merge_asof rejects keys of different resolution, whatever each source delivered.
+    frame["decision_at"] = frame.decision_at.dt.as_unit("ns")
+    if frame.decision_at.isna().any() or (frame.decision_at < frame.close_time).any():
+        raise ValueError("available_at must be present and not earlier than the close")
     current_atr = atr(bars, 14)
     frame["atr"] = current_atr.to_numpy()
     features = calculate_statistical_features(bars).reset_index(drop=True)
@@ -267,16 +274,18 @@ def build_evidence(bars: pd.DataFrame, timeframe: str, *, benchmark: pd.DataFram
 
 
 def attach_timeframe(frame: pd.DataFrame, other: pd.DataFrame, timeframe: str) -> pd.DataFrame:
-    """Join another timeframe's descriptive state: latest bar with close_time <= this close."""
+    """Join another timeframe's descriptive state: latest bar available at this decision."""
     prefix = TIMEFRAME_PREFIX[timeframe]
-    right = other[["close_time"] + MTF_COLUMNS].rename(
+    if frame.decision_at.eq(frame.close_time).all() != other.decision_at.eq(other.close_time).all():
+        raise ValueError("cannot mix bars with and without available_at")
+    right = other[["close_time", "decision_at"] + MTF_COLUMNS].rename(
         columns={c: f"{prefix}_{c}" for c in MTF_COLUMNS})
-    right = right.rename(columns={"close_time": f"{prefix}_close_time"})
+    right = right.rename(columns={"close_time": f"{prefix}_close_time", "decision_at": "_available"})
     left = frame.reset_index().rename(columns={"index": "_pos"})
-    merged = pd.merge_asof(left.sort_values("close_time"), right.sort_values(f"{prefix}_close_time"),
-                           left_on="close_time", right_on=f"{prefix}_close_time",
+    merged = pd.merge_asof(left.sort_values("decision_at"), right.sort_values("_available"),
+                           left_on="decision_at", right_on="_available",
                            direction="backward", allow_exact_matches=True)
-    return merged.sort_values("_pos").drop(columns="_pos").reset_index(drop=True)
+    return merged.sort_values("_pos").drop(columns=["_pos", "_available"]).reset_index(drop=True)
 
 
 def attach_empty_timeframe(frame: pd.DataFrame, timeframe: str) -> pd.DataFrame:

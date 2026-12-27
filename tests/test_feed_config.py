@@ -1,13 +1,13 @@
-"""One ALPACA_DATA_FEED setting; IEX by default, SIP never assumed."""
+"""One ALPACA_DATA_FEED setting; SIP by default, never replaced by IEX."""
 import pytest
 
 from src.data import alpaca_client
 
 
-def test_default_feed_is_iex(monkeypatch):
+def test_default_feed_is_sip(monkeypatch):
     monkeypatch.setattr(alpaca_client, "load_dotenv", lambda *a, **k: None)
     monkeypatch.delenv("ALPACA_DATA_FEED", raising=False)
-    assert alpaca_client.data_feed() == "iex"
+    assert alpaca_client.data_feed() == "sip"
 
 
 def test_env_and_explicit_override(monkeypatch):
