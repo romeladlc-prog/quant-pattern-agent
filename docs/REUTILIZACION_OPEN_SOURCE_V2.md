@@ -1,5 +1,7 @@
 # Evaluación preliminar de reutilización de código público — Quant V2
 
+> **Decisión vigente del OWNER — 26/12/2026:** Claude sustituye a Codex como responsable de desarrollo y coordinación técnica de Quant. Véase [registro de decisión](https://github.com/romeladlc-prog/quant-pattern-agent/issues/6#issuecomment-8106969953). Las menciones históricas a Codex en este documento corresponden al plan anterior y no constituyen instrucciones vigentes. Se conserva el GO incremental, repositorio público, alcance, controles y avances existentes. Política propuesta de modelos: Haiku para lectura no crítica; Opus 5.6 para coordinación, desarrollo y revisión compleja, sujeto a disponibilidad y verificación efectiva en Claude Code. Sin nuevas suscripciones.
+
 24/12/2026. OWNER confirma: Codex desarrolla Quant (no Claude); mantener el repositorio público por el momento. No autoriza todavía copiar, instalar o integrar código de terceros. Sin nuevas suscripciones, sin TradingView/MCP de datos, sin operativa real. Investigación de documentación pública y licencias declaradas, no auditoría completa ni prueba ejecutada.
 
 ## Candidatos prioritarios
