@@ -1,0 +1,25 @@
+{
+  "comment": "Repositorios auditados, fijados por SHA. Se clonan fuera de Quant; aqui no se copia su codigo.",
+  "repos": {
+    "cprl": ["sroehling/ChartPatternRecognitionLib", "d9bd25c0fc5a8942bb98c74c42ab52db80f680c1"],
+    "stock-pattern": ["BennyThadikaran/stock-pattern", "85c710daa5809f8f85c9e6f3f98ceea200317566"],
+    "pal": ["nashit8421/price-action-lib", "e94b4a4b07ab602668c228f3b8235f575f834daf"],
+    "pytrendline": ["ednunezg/pytrendline", "d575f958818089a41e669262ae843e287251d072"],
+    "talib-py": ["TA-Lib/ta-lib-python", "47f855c53b4174350a369e3bc4722f15a888ed29"],
+    "ccp": ["tysoncung/crypto-chart-patterns", "1601b0c816065cd756ae01a82bd1d02000dba140"],
+    "tps": ["white07S/TradingPatternScanner", "57e5396c4c5446c8222ed01ca8ebeefc679d611e"],
+    "zeta": ["zeta-zetra/chart_patterns", "44f8baa3b15dfa6b9d54b51d2307c85a255d3a40"],
+    "pyharmonics": ["niall-oc/pyharmonics", "633512175763d60af1fcb0d3383849bc4890a340"],
+    "foduu": ["foduucom/Stockmarket-pattern-detection", "258173974be5063104008187eca8d72781ff1169"],
+    "cnn": ["L4GN/StockPatternCNN", "39fa54ce36bc5d38a59af2db85c0e6650ea5fe16"],
+    "ohlcv": ["AlexHuc/OHLCV-technical-analysis", "e44db77ec438b1aac2623b7aaea530ac3f500ca4"],
+    "hilman": ["hilmanyusoh/Stock-market-chart-pattern-recognition-using-deep-learning", "8c7eb31948e2b2c84bdd31af75cbdfeae13f0c55"],
+    "samchaaa": ["samchaaa/alpaca_tech_screener", "d0b48c223ab2db8eadae7bb5af296e6c720e46ed"],
+    "neuro-ta": ["neurotrader888/TechnicalAnalysisAutomation", "da99c20bf3d977b639451258cd6cfca9baa1dcc3"],
+    "trendln": ["GregoryMorse/trendln", "82dcb119a667f1a1ef5dd8e5a55624236e56973d"],
+    "smc": ["joshyattridge/smart-money-concepts", "1b62fd6c41e1f508e7ed76831a039fa4c82d42f6"],
+    "harmlab": ["karidasd/Harmonic-Trading-Lab", "0769884d75c5e4bd47ed8c82e270f6600b40eeae"],
+    "patternpy": ["keithorange/PatternPy", "2b1f29b17986acafffeb32c83e772417d540c100"]
+  },
+  "needed_by_poc": ["cprl", "neuro-ta", "pal", "ccp", "zeta", "tps", "stock-pattern", "pytrendline", "trendln"]
+}

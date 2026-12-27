@@ -1,0 +1,42 @@
+{
+ "figures": 72,
+ "sides": 144,
+ "methods": {
+  "swings de Quant + ajuste": {
+   "line_found": 1.0,
+   "within_half_atr": 0.72,
+   "median_error_atr": 0.3,
+   "median_slope_error_atr_per_20_bars": 0.15,
+   "failures": 0,
+   "median_ms": 8.9,
+   "window_bars_median": 58.5
+  },
+  "neurotrader888": {
+   "line_found": 1.0,
+   "within_half_atr": 0.51,
+   "median_error_atr": 0.47,
+   "median_slope_error_atr_per_20_bars": 0.19,
+   "failures": 0,
+   "median_ms": 0.5,
+   "window_bars_median": 58.5
+  },
+  "pytrendline": {
+   "line_found": 0.82,
+   "within_half_atr": 0.3,
+   "median_error_atr": 0.84,
+   "median_slope_error_atr_per_20_bars": 1.52,
+   "failures": 0,
+   "median_ms": 45.8,
+   "window_bars_median": 58.5
+  },
+  "trendln": {
+   "line_found": 0.12,
+   "within_half_atr": 0.06,
+   "median_error_atr": 0.52,
+   "median_slope_error_atr_per_20_bars": 0.36,
+   "failures": 0,
+   "median_ms": 1.3,
+   "window_bars_median": 58.5
+  }
+ }
+}

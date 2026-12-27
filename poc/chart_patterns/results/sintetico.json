@@ -1,0 +1,678 @@
+{
+ "seed": 20261227,
+ "cases": 360,
+ "bars": 45954,
+ "detectors": {
+  "neurotrader888": {
+   "cases": 360,
+   "causal": {
+    "precision": 0.036,
+    "recall": 0.475,
+    "f1": 0.067,
+    "f1_ci95": [
+     0.048,
+     0.086
+    ]
+   },
+   "full": {
+    "precision": 0.07,
+    "recall": 0.925,
+    "f1": 0.13,
+    "f1_ci95": [
+     0.105,
+     0.158
+    ]
+   },
+   "delay_vs_break_median": 0.0,
+   "delay_vs_break_p90": 0.0,
+   "false_per_1000_bars_random_walk": 22.8,
+   "false_per_near_miss": 2.78,
+   "vanishing_share": 0.0,
+   "early_dating_bars_median": 0.0,
+   "by_family": {
+    "hs": {
+     "n": 20,
+     "recall": 0.95,
+     "precision": 0.56
+    },
+    "ihs": {
+     "n": 20,
+     "recall": 0.95,
+     "precision": 0.49
+    },
+    "bull_flag": {
+     "n": 20,
+     "recall": 0.0,
+     "precision": 0.0
+    },
+    "bear_flag": {
+     "n": 20,
+     "recall": 0.0,
+     "precision": 0.0
+    }
+   },
+   "ms_per_1000_bars": 30.2
+  },
+  "TradingPatternScanner": {
+   "cases": 360,
+   "causal": {
+    "precision": 0.006,
+    "recall": 0.762,
+    "f1": 0.012,
+    "f1_ci95": [
+     0.009,
+     0.015
+    ]
+   },
+   "full": {
+    "precision": 0.006,
+    "recall": 0.75,
+    "f1": 0.012,
+    "f1_ci95": [
+     0.009,
+     0.015
+    ]
+   },
+   "delay_vs_break_median": -11.0,
+   "delay_vs_break_p90": 0.0,
+   "false_per_1000_bars_random_walk": 252.3,
+   "false_per_near_miss": 26.63,
+   "vanishing_share": 0.0,
+   "early_dating_bars_median": 0.0,
+   "by_family": {
+    "hs": {
+     "n": 20,
+     "recall": 0.95,
+     "precision": 0.01
+    },
+    "ihs": {
+     "n": 20,
+     "recall": 1.0,
+     "precision": 0.01
+    },
+    "tri_asc": {
+     "n": 20,
+     "recall": 0.85,
+     "precision": 0.01
+    },
+    "tri_desc": {
+     "n": 20,
+     "recall": 0.25,
+     "precision": 0.01
+    }
+   },
+   "ms_per_1000_bars": 30.6
+  },
+  "prototipo Quant (candidato)": {
+   "cases": 360,
+   "causal": {
+    "precision": 0.085,
+    "recall": 0.713,
+    "f1": 0.151,
+    "f1_ci95": [
+     0.135,
+     0.169
+    ]
+   },
+   "full": {
+    "precision": 0.116,
+    "recall": 0.979,
+    "f1": 0.208,
+    "f1_ci95": [
+     0.19,
+     0.227
+    ]
+   },
+   "delay_vs_break_median": -6.0,
+   "delay_vs_break_p90": 2.0,
+   "false_per_1000_bars_random_walk": 58.4,
+   "false_per_near_miss": 4.2,
+   "vanishing_share": 0.0,
+   "early_dating_bars_median": 0.0,
+   "by_family": {
+    "hs": {
+     "n": 20,
+     "recall": 1.0,
+     "precision": 0.39
+    },
+    "ihs": {
+     "n": 20,
+     "recall": 1.0,
+     "precision": 0.36
+    },
+    "double_top": {
+     "n": 20,
+     "recall": 0.95,
+     "precision": 0.06
+    },
+    "double_bottom": {
+     "n": 20,
+     "recall": 0.95,
+     "precision": 0.07
+    },
+    "tri_asc": {
+     "n": 20,
+     "recall": 0.5,
+     "precision": 0.06
+    },
+    "tri_desc": {
+     "n": 20,
+     "recall": 0.35,
+     "precision": 0.05
+    },
+    "tri_sym": {
+     "n": 20,
+     "recall": 0.5,
+     "precision": 0.05
+    },
+    "wedge_rise": {
+     "n": 20,
+     "recall": 0.55,
+     "precision": 0.04
+    },
+    "wedge_fall": {
+     "n": 20,
+     "recall": 0.4,
+     "precision": 0.04
+    },
+    "rectangle": {
+     "n": 20,
+     "recall": 1.0,
+     "precision": 0.67
+    },
+    "bull_flag": {
+     "n": 20,
+     "recall": 0.75,
+     "precision": 0.13
+    },
+    "bear_flag": {
+     "n": 20,
+     "recall": 0.6,
+     "precision": 0.15
+    }
+   },
+   "ms_per_1000_bars": 191.9
+  },
+  "prototipo Quant (confirmado)": {
+   "cases": 360,
+   "causal": {
+    "precision": 0.144,
+    "recall": 0.808,
+    "f1": 0.245,
+    "f1_ci95": [
+     0.222,
+     0.269
+    ]
+   },
+   "full": {
+    "precision": 0.173,
+    "recall": 0.967,
+    "f1": 0.293,
+    "f1_ci95": [
+     0.268,
+     0.322
+    ]
+   },
+   "delay_vs_break_median": 0.0,
+   "delay_vs_break_p90": 2.0,
+   "false_per_1000_bars_random_walk": 40.1,
+   "false_per_near_miss": 3.27,
+   "vanishing_share": 0.0,
+   "early_dating_bars_median": 0.0,
+   "by_family": {
+    "hs": {
+     "n": 20,
+     "recall": 0.95,
+     "precision": 0.5
+    },
+    "ihs": {
+     "n": 20,
+     "recall": 0.95,
+     "precision": 0.47
+    },
+    "double_top": {
+     "n": 20,
+     "recall": 0.95,
+     "precision": 0.24
+    },
+    "double_bottom": {
+     "n": 20,
+     "recall": 0.95,
+     "precision": 0.19
+    },
+    "tri_asc": {
+     "n": 20,
+     "recall": 0.8,
+     "precision": 0.12
+    },
+    "tri_desc": {
+     "n": 20,
+     "recall": 0.7,
+     "precision": 0.12
+    },
+    "tri_sym": {
+     "n": 20,
+     "recall": 0.8,
+     "precision": 0.08
+    },
+    "wedge_rise": {
+     "n": 20,
+     "recall": 0.6,
+     "precision": 0.05
+    },
+    "wedge_fall": {
+     "n": 20,
+     "recall": 0.5,
+     "precision": 0.05
+    },
+    "rectangle": {
+     "n": 20,
+     "recall": 1.0,
+     "precision": 0.71
+    },
+    "bull_flag": {
+     "n": 20,
+     "recall": 0.8,
+     "precision": 0.16
+    },
+    "bear_flag": {
+     "n": 20,
+     "recall": 0.7,
+     "precision": 0.21
+    }
+   },
+   "ms_per_1000_bars": 183.0
+  },
+  "price-action-lib": {
+   "cases": 360,
+   "causal": {
+    "precision": 0.01,
+    "recall": 0.354,
+    "f1": 0.019,
+    "f1_ci95": [
+     0.015,
+     0.023
+    ]
+   },
+   "full": {
+    "precision": 0.011,
+    "recall": 0.396,
+    "f1": 0.022,
+    "f1_ci95": [
+     0.018,
+     0.026
+    ]
+   },
+   "delay_vs_break_median": -6.0,
+   "delay_vs_break_p90": 2.0,
+   "false_per_1000_bars_random_walk": 256.1,
+   "false_per_near_miss": 22.6,
+   "vanishing_share": 0.318,
+   "early_dating_bars_median": 1.0,
+   "by_family": {
+    "hs": {
+     "n": 20,
+     "recall": 0.15,
+     "precision": 0.03
+    },
+    "ihs": {
+     "n": 20,
+     "recall": 0.05,
+     "precision": 0.01
+    },
+    "double_top": {
+     "n": 20,
+     "recall": 0.0,
+     "precision": 0.0
+    },
+    "double_bottom": {
+     "n": 20,
+     "recall": 0.0,
+     "precision": 0.0
+    },
+    "tri_asc": {
+     "n": 20,
+     "recall": 0.55,
+     "precision": 0.09
+    },
+    "tri_desc": {
+     "n": 20,
+     "recall": 0.55,
+     "precision": 0.11
+    },
+    "tri_sym": {
+     "n": 20,
+     "recall": 0.95,
+     "precision": 0.03
+    },
+    "wedge_rise": {
+     "n": 20,
+     "recall": 0.95,
+     "precision": 0.02
+    },
+    "wedge_fall": {
+     "n": 20,
+     "recall": 1.0,
+     "precision": 0.03
+    },
+    "rectangle": {
+     "n": 20,
+     "recall": 0.05,
+     "precision": 0.0
+    },
+    "bull_flag": {
+     "n": 20,
+     "recall": 0.0,
+     "precision": 0.0
+    },
+    "bear_flag": {
+     "n": 20,
+     "recall": 0.0,
+     "precision": 0.0
+    }
+   },
+   "ms_per_1000_bars": 1460.1
+  },
+  "crypto-chart-patterns": {
+   "cases": 360,
+   "causal": {
+    "precision": 0.047,
+    "recall": 0.571,
+    "f1": 0.086,
+    "f1_ci95": [
+     0.073,
+     0.099
+    ]
+   },
+   "full": {
+    "precision": 0.055,
+    "recall": 0.671,
+    "f1": 0.101,
+    "f1_ci95": [
+     0.089,
+     0.113
+    ]
+   },
+   "delay_vs_break_median": -4.0,
+   "delay_vs_break_p90": 8.0,
+   "false_per_1000_bars_random_walk": 105.6,
+   "false_per_near_miss": 6.33,
+   "vanishing_share": 0.004,
+   "early_dating_bars_median": 8.0,
+   "by_family": {
+    "hs": {
+     "n": 20,
+     "recall": 0.7,
+     "precision": 0.14
+    },
+    "ihs": {
+     "n": 20,
+     "recall": 0.8,
+     "precision": 0.14
+    },
+    "double_top": {
+     "n": 20,
+     "recall": 0.7,
+     "precision": 0.07
+    },
+    "double_bottom": {
+     "n": 20,
+     "recall": 0.45,
+     "precision": 0.06
+    },
+    "tri_asc": {
+     "n": 20,
+     "recall": 1.0,
+     "precision": 0.11
+    },
+    "tri_desc": {
+     "n": 20,
+     "recall": 0.95,
+     "precision": 0.11
+    },
+    "tri_sym": {
+     "n": 20,
+     "recall": 0.5,
+     "precision": 0.27
+    },
+    "wedge_rise": {
+     "n": 20,
+     "recall": 0.85,
+     "precision": 0.02
+    },
+    "wedge_fall": {
+     "n": 20,
+     "recall": 0.9,
+     "precision": 0.02
+    },
+    "rectangle": {
+     "n": 20,
+     "recall": 0.0,
+     "precision": 0.0
+    },
+    "bull_flag": {
+     "n": 20,
+     "recall": 0.0,
+     "precision": 0.0
+    },
+    "bear_flag": {
+     "n": 20,
+     "recall": 0.0,
+     "precision": 0.0
+    }
+   },
+   "ms_per_1000_bars": 667.9
+  },
+  "stock-pattern": {
+   "cases": 360,
+   "causal": {
+    "precision": 0.345,
+    "recall": 0.111,
+    "f1": 0.168,
+    "f1_ci95": [
+     0.111,
+     0.235
+    ]
+   },
+   "full": {
+    "precision": 0.448,
+    "recall": 0.144,
+    "f1": 0.218,
+    "f1_ci95": [
+     0.152,
+     0.3
+    ]
+   },
+   "delay_vs_break_median": -1.0,
+   "delay_vs_break_p90": -1.0,
+   "false_per_1000_bars_random_walk": 2.6,
+   "false_per_near_miss": 0.03,
+   "vanishing_share": 0.0,
+   "early_dating_bars_median": 0.0,
+   "by_family": {
+    "hs": {
+     "n": 20,
+     "recall": 0.45,
+     "precision": 0.64
+    },
+    "ihs": {
+     "n": 20,
+     "recall": 0.5,
+     "precision": 0.67
+    },
+    "double_top": {
+     "n": 20,
+     "recall": 0.0,
+     "precision": 0.0
+    },
+    "double_bottom": {
+     "n": 20,
+     "recall": 0.0,
+     "precision": 0.0
+    },
+    "tri_asc": {
+     "n": 20,
+     "recall": 0.05,
+     "precision": 0.5
+    },
+    "tri_desc": {
+     "n": 20,
+     "recall": 0.0,
+     "precision": 0.0
+    },
+    "tri_sym": {
+     "n": 20,
+     "recall": 0.0,
+     "precision": 0.0
+    },
+    "bull_flag": {
+     "n": 20,
+     "recall": 0.0,
+     "precision": 0.0
+    },
+    "bear_flag": {
+     "n": 20,
+     "recall": 0.0,
+     "precision": 0.0
+    }
+   },
+   "ms_per_1000_bars": 7232.0
+  },
+  "ChartPatternRecognitionLib": {
+   "cases": 360,
+   "causal": {
+    "precision": 0.143,
+    "recall": 0.436,
+    "f1": 0.215,
+    "f1_ci95": [
+     0.17,
+     0.26
+    ]
+   },
+   "full": {
+    "precision": 0.157,
+    "recall": 0.479,
+    "f1": 0.236,
+    "f1_ci95": [
+     0.191,
+     0.28
+    ]
+   },
+   "delay_vs_break_median": 1.0,
+   "delay_vs_break_p90": 5.0,
+   "false_per_1000_bars_random_walk": 12.6,
+   "false_per_near_miss": 0.98,
+   "vanishing_share": 0.0,
+   "early_dating_bars_median": 1.0,
+   "by_family": {
+    "double_bottom": {
+     "n": 20,
+     "recall": 0.6,
+     "precision": 0.26
+    },
+    "tri_asc": {
+     "n": 20,
+     "recall": 0.15,
+     "precision": 0.38
+    },
+    "tri_desc": {
+     "n": 20,
+     "recall": 0.15,
+     "precision": 0.38
+    },
+    "tri_sym": {
+     "n": 20,
+     "recall": 0.7,
+     "precision": 0.17
+    },
+    "wedge_rise": {
+     "n": 20,
+     "recall": 0.7,
+     "precision": 0.09
+    },
+    "wedge_fall": {
+     "n": 20,
+     "recall": 0.7,
+     "precision": 0.11
+    },
+    "rectangle": {
+     "n": 20,
+     "recall": 0.05,
+     "precision": 0.5
+    }
+   },
+   "ms_per_1000_bars": 390.5
+  }
+ },
+ "muestra_reducida": {
+  "cases": 70,
+  "bars": 8947,
+  "detectors": {
+   "chart_patterns (zeta)": {
+    "cases": 70,
+    "causal": {
+     "precision": 0.0,
+     "recall": 0.0,
+     "f1": 0.0,
+     "f1_ci95": [
+      0.0,
+      0.0
+     ]
+    },
+    "full": {
+     "precision": 0.0,
+     "recall": 0.0,
+     "f1": 0.0,
+     "f1_ci95": [
+      0.0,
+      0.0
+     ]
+    },
+    "delay_vs_break_median": null,
+    "delay_vs_break_p90": null,
+    "false_per_1000_bars_random_walk": 17.3,
+    "false_per_near_miss": 0.83,
+    "vanishing_share": 0.0,
+    "early_dating_bars_median": 3.0,
+    "by_family": {
+     "hs": {
+      "n": 4,
+      "recall": 0.0,
+      "precision": 0.0
+     },
+     "ihs": {
+      "n": 4,
+      "recall": 0.0,
+      "precision": 0.0
+     },
+     "double_top": {
+      "n": 4,
+      "recall": 0.0,
+      "precision": 0.0
+     },
+     "double_bottom": {
+      "n": 4,
+      "recall": 0.0,
+      "precision": 0.0
+     },
+     "tri_asc": {
+      "n": 4,
+      "recall": 0.0,
+      "precision": 0.0
+     },
+     "tri_desc": {
+      "n": 4,
+      "recall": 0.0,
+      "precision": 0.0
+     },
+     "tri_sym": {
+      "n": 4,
+      "recall": 0.0,
+      "precision": 0.0
+     }
+    },
+    "ms_per_1000_bars": 29865.3
+   }
+  }
+ }
+}
