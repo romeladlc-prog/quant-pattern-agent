@@ -16,7 +16,7 @@ Corte: 27/12/2026 UTC (26/12 en Lima). Lo edita solo el coordinador. GitHub prev
 
 | PR y rama | SHA | Contenido | Revisión independiente |
 |---|---|---|---|
-| #31, `claude/project-thread-u73y2b` | `d26d78e` | Pronósticos AC-06/2: protocolo y resultado | Conforme. Falta su traspaso: inventario del equipo en curso |
+| #31, `claude/project-thread-u73y2b` | `f4fc9e3` | Pronósticos AC-06/2: protocolo y resultado | Conforme en `d26d78e`; después se añadieron agregados, un diseño y scripts sin revisar |
 | #35, `claude/project-thread-7eopn5` | Cabeza de la rama | Este estado, la línea base y el índice | Sin revisar |
 | #36, `claude/project-thread-l530g6` | `ba7eb84` | Visor con datos SIP e IEX reales; corrige E2 | Conforme |
 | #37, `claude/project-thread-bdnyzm` | `a4639fb` | Propuesta para el motor chartista, en borrador | Conforme en `29d9b62`; después solo se añadió el traspaso |
@@ -40,13 +40,18 @@ No está en GitHub porque contiene precios de Alpaca, claves o entornos. No borr
 
 - `C:\dev\quant\quant-pattern-agent\.env`: claves. Los worktrees lo enlazan.
 - `C:\dev\quant\worktrees\datos` (`ec348c3`, sin cambios locales): `data_store/`, 36 respuestas RAW de SPY, NVDA y AVGO, y `data_access_results/`, dos informes agregados. Las respuestas se pueden volver a descargar, pero no con las mismas fechas.
-- `C:\dev\quant\results`, incluido `ac06_2_sip`, y `C:\dev\quant\data`: resultados y datos del frente de ciencia. **Inventario pendiente.**
-- Se pueden recrear: `chart-poc`, `worktrees\visor`, `venv-datos`, `venv-visor` y `venv312`.
+- `C:\dev\quant\data`: barras de Alpaca de los estudios de ciencia. La exportación `ac06_2_sip` está incompleta; la buena es `ac06_2_sip_v2`.
+- `C:\dev\quant\results`: pronósticos por fecha de AC-06/2, episodios de patrones y regímenes. `patterns_sip_macro` no es válida; la correcta es `patterns_sip_macro_fred`.
+- `C:\dev\quant\logs`.
+
+**Conviene que Romel haga una copia privada de `data`, `results` y `data_store`:** hoy existen en un solo equipo.
+
+Se pueden recrear: `chart-poc`, `worktrees\visor`, `venv-datos`, `venv-visor` y `venv312`.
 
 ## Cómo reanudar
 
-1. Leer este archivo y el traspaso del frente: [ciencia (#14)](https://github.com/romeladlc-prog/quant-pattern-agent/issues/14#issuecomment-8110068250), [datos (#12)](https://github.com/romeladlc-prog/quant-pattern-agent/issues/12#issuecomment-8110501079), [visor (#20)](https://github.com/romeladlc-prog/quant-pattern-agent/issues/20#issuecomment-8110493822), [motor chartista](https://github.com/romeladlc-prog/quant-pattern-agent/blob/a4639fb7173b250519a8771bdb60f9e9674f48d3/docs/chartismo/HANDOFF.md) y [auditoría (#8)](https://github.com/romeladlc-prog/quant-pattern-agent/issues/8#issuecomment-8110503256).
-2. Pedir a Romel las decisiones de arriba y revisar #35.
+1. Leer este archivo y el traspaso del frente: [ciencia (#14)](https://github.com/romeladlc-prog/quant-pattern-agent/issues/14#issuecomment-8110650599), [datos (#12)](https://github.com/romeladlc-prog/quant-pattern-agent/issues/12#issuecomment-8110501079), [visor (#20)](https://github.com/romeladlc-prog/quant-pattern-agent/issues/20#issuecomment-8110493822), [motor chartista](https://github.com/romeladlc-prog/quant-pattern-agent/blob/a4639fb7173b250519a8771bdb60f9e9674f48d3/docs/chartismo/HANDOFF.md) y [auditoría (#8)](https://github.com/romeladlc-prog/quant-pattern-agent/issues/8#issuecomment-8110503256).
+2. Pedir a Romel las decisiones de arriba. Revisar #35 y los dos últimos commits de #31.
 3. Combinar los PR aprobados en una copia de main y ejecutar todas las pruebas. Volver a mirar la auditoría y el SHA justo antes de fusionar.
 4. Actualizar los worktrees del equipo a main.
 5. Seguir con el benchmark de 5 activos reales y la prueba en Windows (#9).
