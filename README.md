@@ -1,5 +1,7 @@
 # Quant Pattern Agent
 
+> **Evolución V2.0 (planificación):** consultar el [Plan maestro científico y tecnológico](docs/PLAN_MAESTRO_V2.md) y la [issue #6](https://github.com/romeladlc-prog/quant-pattern-agent/issues/6). Este plan preserva el motor existente y distingue el estado implementado de las ampliaciones propuestas; no implica que V2.0 esté construida.
+
 Sistema cuantitativo en desarrollo para estudiar patrones de mercado con horizonte de *swing trading*. El sistema está completado hasta la **Fase 7: Pattern Engine** (validado con tests sin red y una validación sintética; la validación con datos Alpaca está preparada y pendiente de credenciales). No genera señales de compra o venta, recomendaciones, retornos esperados ni órdenes: el score de patrón mide convergencia de evidencia, no probabilidad.
 
 ## Estado y arquitectura
