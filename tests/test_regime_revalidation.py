@@ -9,8 +9,8 @@ import pytest
 from src.features.statistical_features import calculate_statistical_features
 from src.models.regime_models import fit_hmm_regimes, fit_markov_regimes
 from src.validation.regime_revalidation import (FIT_COLUMNS, LEGACY_LABEL, STATUSES, TOLERANCES,
-                                                RevalidationConfig, cut_plan, fit_once,
-                                                reproducibility_row)
+                                                Fit, RevalidationConfig, cohen_kappa, cut_plan,
+                                                fit_once, fold_stability_rows, reproducibility_row)
 from src.validation.walk_forward import WalkForwardConfig, walk_forward_splits
 from validate_regime_reproducibility import run, synthetic_bars
 
@@ -94,6 +94,72 @@ def test_failed_fit_is_recorded_not_replaced(features):
     assert reproducibility_row([runs[0], runs[0]])["reproducible"]
 
 
+def fake_fit(p_high, params=(1.0,), fold=0, train_end=None):
+    row = {"asset": "S", "model": "HMM2", "cut": "walk_forward", "fold": fold, "test_date": None,
+           "seed": 42, "status": "converged", "final_regime": 1, "train_loglik": -10.0,
+           "train_end": train_end, "volatility_ratio": 2.0}
+    return Fit(row, p_high, np.asarray(params, float))
+
+
+def test_missing_evidence_is_never_reproducible():
+    p = pd.Series([.1, .9])
+    good = fake_fit(p)
+    assert reproducibility_row([good, good])["reproducible"]
+    for other in (fake_fit(p, (np.nan,)), fake_fit(p, (1.0, 2.0)), fake_fit(p.iloc[:1])):
+        assert not reproducibility_row([good, other, good])["reproducible"]
+        assert not reproducibility_row([other, good])["reproducible"]
+    nan = fake_fit(p, (np.nan,))
+    assert not reproducibility_row([nan, nan])["reproducible"]
+    with pytest.raises(ValueError, match="at least 2"):
+        reproducibility_row([good])
+    with pytest.raises(ValueError, match="at least 2"):
+        RevalidationConfig(repeats=1)
+
+
+def test_kappa_discounts_chance_and_shows_swapped_states():
+    rng = np.random.default_rng(0)
+    a, b = (pd.Series((rng.random(20000) < .1).astype(float)) for _ in range(2))
+    assert (a == b).mean() > .8 and abs(cohen_kappa(a, b)) < .03  # unrelated labels
+    assert cohen_kappa(a, a) == pytest.approx(1)
+    half = pd.Series([0., 1.]*50)
+    assert cohen_kappa(half, 1-half) == pytest.approx(-1)
+    assert np.isnan(cohen_kappa(a*0, a*0)) and np.isnan(cohen_kappa(None, a))
+
+
+def test_out_of_sample_agreement_ignores_training_dates():
+    dates = pd.bdate_range("2024-01-01", periods=10, tz="UTC")
+    first = pd.Series([0., 1.]*5, index=dates)
+    later = first.copy()
+    later.iloc[6:] = 1 - later.iloc[6:]  # equal in training, opposite afterwards
+    rows = fold_stability_rows([fake_fit(first.iloc[:7], train_end=dates[5]), fake_fit(later, fold=1)],
+                               {0: fake_fit(first)})
+    assert rows[0]["oos_dates"] == 4 and rows[0]["oos_agreement"] == 0 and rows[0]["oos_kappa"] == -1
+    assert rows[0]["dates"] == 7 and rows[0]["regime_agreement"] == pytest.approx(6/7)
+
+
+def test_a_longer_filter_does_not_change_the_fit(features):
+    cut = {"cut": "walk_forward", "fold": 0, "train_stop": 220, "scope_stop": 221}
+    for model in ("HMM", "Markov"):
+        short = fit_once("S", model, 2, features, cut, 42, "r").p_high
+        longer = fit_once("S", model, 2, features, {**cut, "scope_stop": 280}, 42, "r").p_high
+        np.testing.assert_allclose(longer.loc[short.index], short, rtol=0, atol=1e-12)
+
+
+def test_unadjusted_split_stops_both_validators(tmp_path, monkeypatch):
+    import src.data.alpaca_client as client
+    import validate_patterns
+    data = synthetic_bars(260, ("ARM",))
+    data["SYN_ARM"].loc[200:, ["open", "high", "low", "close"]] /= 10
+    with pytest.raises(ValueError, match="SYN_ARM: suspected unadjusted split"):
+        run(data, RevalidationConfig(min_train=150), tmp_path/"out", "test", {"source": "synthetic"})
+    assert not (tmp_path/"out").exists()
+    frame = data["SYN_ARM"].assign(is_complete=True)
+    monkeypatch.setattr(client, "download_historical_bars", lambda *a, **k: frame)
+    monkeypatch.setattr(validate_patterns, "weekly_from_daily", lambda *a: frame)
+    with pytest.raises(ValueError, match="ARM: suspected unadjusted split"):
+        validate_patterns.load_live("2024-01-01", "2024-01-01", "2025-01-01", [])
+
+
 def test_cut_plan_uses_the_phase4_1_training_rows(features):
     cfg = RevalidationConfig(min_train=150, step=40)
     plan = cut_plan(features.index, cfg)
@@ -139,6 +205,8 @@ def test_output_schema_and_legacy_marking(tmp_path):
     assert set(fits.run) == {"repeat_0", "repeat_1", "alt_seed"}
     # 2 walk-forward folds + legacy cut, 2 models, 2 repeats + alt seed.
     assert len(fits) == 3*2*3 and tables["reproducibility"].reproducible.all()
+    folds = tables["fold_stability"]
+    assert folds.oos_dates.eq(61).all() and folds.dates.gt(folds.oos_dates).all()
     meta = json.loads((out/"run_metadata.json").read_text())
     assert meta["config"]["tolerances"] == TOLERANCES and meta["hmm_openmp_threads"] == 1
     assert pd.read_csv(out/f"{LEGACY_LABEL}_regimes.csv").label.eq(LEGACY_LABEL).all()

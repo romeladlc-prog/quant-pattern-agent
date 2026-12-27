@@ -6,6 +6,7 @@
 - `decision_snapshots.py`, `data_freeze.py` y `window_preprocessor.py`: snapshots al detectar y confirmar, etiquetas maduras, manifiesto de folds y datos congelados. Adaptan partes de TalyxTerminal (Apache-2.0).
 - `model_status`: GARCH y EGARCH pasan a candidatos; ningún modelo queda validado para `volatility_forecast`.
 - Tras la auditoría de #8: las etiquetas empiezan después de `decision_at`, el congelado rechaza índices con información, `--evaluation-end` incluye su fecha y los ajustes usan un hilo BLAS.
+- Regímenes (#5, auditoría D1 y D2): `kappa` y acuerdo en fechas fuera del entrenamiento, semilla alternativa sin semillas compartidas y ninguna ventana reproducible con datos ausentes. `validate_patterns.py` y `validate_regime_reproducibility.py` se detienen ante un split sin ajustar.
 - `arch_one_step`: comprobado que no cambia con datos futuros en `arch` 9.0.0.
 - Detalle: [docs/VALIDACION_PRONOSTICOS_V2.md](docs/VALIDACION_PRONOSTICOS_V2.md).
 

@@ -27,7 +27,7 @@ from src.validation.forecast_evaluation import (ForecastConfig, add_losses, fore
                                                 paired_comparison, score_table)
 from src.validation.forecast_models import (EGARCH_SIMULATIONS, EWMA_LAMBDA, HAR_BARS,
                                             PERSISTENCE_BARS, RETURN_MODELS, VARIANCE_MODELS)
-from src.validation.forecast_targets import daily_log_returns
+from src.validation.forecast_targets import check_adjusted
 from validate_regime_reproducibility import (ASSETS, common_dates, git_commit, load_csv, synthetic_bars,
                                              versions)
 
@@ -85,11 +85,7 @@ def run(data: dict[str, pd.DataFrame], cfg: ForecastConfig, out: Path, label: st
         jobs: int = 1):
     started = time.perf_counter()
     data = common_dates(data)
-    for asset, frame in data.items():  # check every series before fitting anything
-        try:
-            daily_log_returns(frame.set_index("timestamp").close)
-        except ValueError as error:
-            raise ValueError(f"{asset}: {error}") from None
+    check_adjusted(data)
     out.mkdir(parents=True, exist_ok=True)
     plan = protocol(cfg, data, meta)
     (out/"protocol.json").write_text(json.dumps(plan, indent=2), encoding="utf-8")

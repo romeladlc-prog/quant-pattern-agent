@@ -57,3 +57,12 @@ def daily_log_returns(close: pd.Series, limit: float = SPLIT_LOG_MOVE) -> pd.Ser
         listed = ", ".join(f"{t.date()} ({v:+.2f})" for t, v in jumps.items())
         raise ValueError(f"suspected unadjusted split, check the price adjustment: {listed}")
     return returns
+
+
+def check_adjusted(data: dict[str, pd.DataFrame]) -> None:
+    """Stop before any fit if a daily series (``timestamp``, ``close``) looks unadjusted."""
+    for asset, frame in data.items():
+        try:
+            daily_log_returns(frame.set_index("timestamp").close)
+        except ValueError as error:
+            raise ValueError(f"{asset}: {error}") from None

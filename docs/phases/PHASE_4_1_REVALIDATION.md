@@ -1,6 +1,6 @@
 # Fase 4.1: revalidación de regímenes (HMM2 / Markov2)
 
-**Estado:** herramienta lista y probada sin red. **Todavía no hay resultados con datos reales.** Las conclusiones de regímenes de Fase 4.1 están marcadas como `legacy_pre_revalidation` hasta ejecutar este audit con Alpaca en local.
+**Estado:** ejecutado con datos reales y precios ajustados el 27/12/2026, en IEX y SIP ([#13](https://github.com/romeladlc-prog/quant-pattern-agent/issues/13)). Aquella ejecución es anterior a `kappa` y al acuerdo fuera del entrenamiento: **no prueba estabilidad**. Las conclusiones de regímenes de Fase 4.1 siguen marcadas como `legacy_pre_revalidation`.
 
 ## 1. Cómo se validaron los regímenes en la Fase 4.1 original
 
@@ -45,7 +45,7 @@ No cambian por esto: AutoReg, ARIMA, GARCH/EGARCH/GJR/HAR-RV (forecasts), Kalman
 
 **Por corte y modelo** (HMM2 y Markov2; `--states 2 3` añade los experimentales solo para inspección):
 - 3 ajustes idénticos (misma entrada, configuración y semilla 42) para medir la **reproducibilidad**.
-- 1 ajuste con semilla 43 para medir la **sensibilidad a la inicialización**.
+- 1 ajuste con semilla 45 para medir la **sensibilidad a la inicialización**. Hasta el 27/12/2026 era la 43, que compartía 2 de las 3 semillas internas de HMM.
 
 **Métricas** (`regime_revalidation.csv`, una fila por ajuste):
 - `status` ∈ {`converged`, `not_converged`, `fit_failed`};
@@ -71,6 +71,13 @@ La comprobación por prefijo del Pattern Engine (Fase 7) sí exige igualdad exac
 
 **Estabilidad entre folds.** Para cada par de folds consecutivos se mide el acuerdo del régimen de alta volatilidad (`p_high ≥ 0.5`) y la diferencia media de `p_high` en las fechas que ambos filtraron (`regime_fold_stability.csv`). Las etiquetas de estado se alinean por volatilidad, no por índice.
 
+Ese acuerdo tiene dos límites: casi todas sus fechas están en el entrenamiento de ambos folds y no descuenta el azar. Dos etiquetas independientes con un 10 % de días de alta volatilidad coinciden el 82 % de las veces. Por eso se informan también:
+- `kappa` (Cohen): 1 es acuerdo total, 0 es azar y negativo es lo contrario. Vacío si ambos ven un único régimen.
+- `oos_agreement` y `oos_kappa`: solo fechas posteriores al entrenamiento del primer fold, con su modelo sin reajustar. El segundo fold sí entrenó con casi todas ellas.
+- `volatility_ratios`: volatilidad del estado alto entre la del bajo en cada fold. Cerca de 1, la etiqueta "alta" es frágil y puede intercambiarse.
+
+**Splits.** La descarga de Alpaca no está ajustada. El script se detiene antes de ajustar si ve un salto diario mayor que 0.64 en logaritmo; usar `--csv-dir` con la salida de `export_adjusted_bars.py`.
+
 **Convergencia, reproducibilidad y estabilidad son distintas.** Un ajuste puede converger y no ser estable entre folds, o ser reproducible sin converger. Ninguna de las tres implica utilidad predictiva: `converged=True` solo dice que el optimizador terminó limpio.
 
 ## 4. Salidas (`phase4_1_revalidation/`, no versionado)
@@ -79,8 +86,8 @@ La comprobación por prefijo del Pattern Engine (Fase 7) sí exige igualdad exac
 |---|---|
 | `regime_revalidation.csv` | Una fila por ajuste (activo × modelo × corte × repetición/semilla). |
 | `regime_reproducibility.csv` | Una fila por ventana: diferencias máximas entre repeticiones y `reproducible`. |
-| `regime_seed_sensitivity.csv` | Semilla 42 frente a 43: acuerdo de régimen y \|Δp_high\| medio. |
-| `regime_fold_stability.csv` | Acuerdo entre folds consecutivos. |
+| `regime_seed_sensitivity.csv` | Semilla 42 frente a 45: acuerdo de régimen y \|Δp_high\| medio. |
+| `regime_fold_stability.csv` | Acuerdo entre folds consecutivos, con `kappa` y fechas fuera del entrenamiento. |
 | `convergence_summary.csv` | Ventanas por estado, porcentajes, activos y folds afectados. |
 | `legacy_pre_revalidation_regimes.csv` | `phase4_1_results/regimes.csv` original junto al refit estricto del mismo corte (solo si existe localmente). |
 | `summary.md` | Resumen legible. No cambia la decisión de modelos por sí mismo. |
@@ -90,19 +97,20 @@ La comprobación por prefijo del Pattern Engine (Fase 7) sí exige igualdad exac
 
 ## 5. Ejecución local (Windows, Python 3.12)
 
-Desde `C:\Users\romel\Projects\quant-pattern-agent`, con `.env` (las credenciales no se imprimen; los errores pasan por `redact_secrets`):
+Desde la carpeta del repositorio, con `.env` (las credenciales no se imprimen; los errores pasan por `redact_secrets`):
 
 ```powershell
-git fetch origin; git checkout claude/phase4-1-regime-revalidation; git pull; .\.venv312\Scripts\python.exe -m pip install -r requirements.txt; .\.venv312\Scripts\python.exe -u validate_regime_reproducibility.py *> phase4_1_revalidation.log
+git fetch origin; git pull; .\.venv312\Scripts\python.exe -m pip install -r requirements.txt; .\.venv312\Scripts\python.exe -u validate_regime_reproducibility.py --csv-dir <carpeta con barras ajustadas> *> phase4_1_revalidation.log
 ```
 
 Opciones: `--repeats`, `--states 2 3`, `--min-train`, `--step`, `--assets`, `--csv-dir` (CSV locales en lugar de descarga) y `--out`.
 
 ## 6. Riesgos metodológicos que quedan
 
+- `kappa` no distingue un modelo inestable de un cambio real en qué se considera volatilidad alta.
 - 8 folds por activo siguen siendo pocos para hablar de estabilidad futura. El acuerdo entre folds compara filtros con parámetros distintos sobre fechas pasadas; no mide persistencia hacia delante.
 - Las tolerancias son entre repeticiones en la misma máquina. Comparar con otra máquina puede dar diferencias mayores sin que eso implique un error.
-- HMM elige entre 3 semillas por log-verosimilitud. La sensibilidad se mide solo con una semilla alternativa (43).
+- HMM elige entre 3 semillas por log-verosimilitud. La sensibilidad se mide solo con una semilla alternativa (45).
 - Los datos IEX (feed por defecto) cambian volumen y algunas barras respecto a SIP. La revalidación usa el feed configurado y lo registra.
 - El universo de fechas comunes depende de ARM (desde 2023-09-14), como en 4.1.
 - `arch_one_step` (GARCH de Fase 4) conserva su fuga mínima de varianza. No afecta a regímenes.

@@ -1,6 +1,8 @@
 """Phase 7 Pattern Engine validation: causality, states, persistence, descriptive metrics.
 
 Live mode (default) needs Alpaca credentials in .env and uses ALPACA_DATA_FEED.
+That client returns unadjusted prices, so the run stops at a suspected split:
+``validate_patterns_adjusted.py`` runs the same checks on adjusted bars.
 External context (Cboe VIX, breadth basket, FRED/ALFRED, Alpaca news) is optional:
 a failed source is logged and left missing, never filled. ``--synthetic`` runs
 the same checks offline on deterministic synthetic series; its numbers describe
@@ -24,6 +26,7 @@ from src.patterns.checks import check_results, prefix_check
 from src.patterns.diagnostics import diagnose_prefix, external_rows_report, format_report
 from src.patterns.evidence import bar_close_times, complete_bars
 from src.security import redact_secrets
+from src.validation.forecast_targets import check_adjusted
 
 ASSETS = ("ARM", "NVDA", "AMD", "AVGO", "QQQ")
 BENCHMARK = "QQQ"
@@ -166,6 +169,7 @@ def load_live(start_daily: str, start_intraday: str, end: str, lines: list[str])
                      f"{int(weekly[ticker].is_complete.sum())}/{len(weekly[ticker])} "
                      f"4Hour complete={int(h4[ticker].is_complete.sum())}/{len(h4[ticker])} "
                      f"1Hour={len(h1[ticker])}")
+    check_adjusted(daily)
     return daily, weekly, h4, h1
 
 
@@ -183,6 +187,7 @@ def load_external(start: str, end: str, daily: dict, lines: list[str]) -> dict:
         from src.data.alpaca_client import download_historical_bars
         members = {t: daily.get(t) if t in daily else
                    download_historical_bars(t, start, end, "1Day", "regular") for t in BREADTH_BASKET}
+        check_adjusted(members)
         external["breadth"] = calculate_breadth(members)
         lines.append("breadth basket available (fixed 10 names, survivorship bias)")
     except Exception as error:
