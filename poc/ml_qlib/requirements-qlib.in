@@ -1,0 +1,7 @@
+# Build and test tools of the isolated Qlib environment. The dependencies of
+# Qlib itself come from its pyproject.toml at 8a165037314818e6d6b93dc165841e5582063a74.
+setuptools
+setuptools-scm
+cython
+wheel
+pytest
