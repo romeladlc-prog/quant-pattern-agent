@@ -1,0 +1,90 @@
+# Validación de pronósticos y particiones temporales (#14 y #16)
+
+**Estado:** código probado con series sintéticas. No hay resultados con datos reales, no cambia ningún `model_status` y no cierra AC-04 ni AC-06. Los umbrales son candidatos: falta ratificarlos y una revisión independiente.
+
+## 1. Pronósticos (#14)
+
+### Objetivos
+
+| Objetivo | Definición | Uso |
+|---|---|---|
+| `variance`, h = 1, 5, 10, 20 | V(t,h) = suma de r² de las h barras posteriores a t | Principal |
+| `return`, mismos h | Suma de retornos logarítmicos posteriores a t | Principal |
+| `rv20_next` | RV20(t+1), con 19 de sus 20 retornos ya conocidos en t | Solo para comparar con la Fase 4.1 |
+
+### Modelos
+
+- **Varianza:** media histórica, persistencia (20 barras), EWMA (λ = 0.94), HAR directo sobre 1/5/22 barras, GARCH, EGARCH y GJR-GARCH de Fase 4.
+- **Retorno:** cero, media histórica, AutoReg y Kalman (nivel y tendencia).
+- Todos se reajustan en cada fecha con datos hasta esa fecha. Un ajuste fallido queda como `fit_failed` y no se sustituye. También se marcan los no estacionarios, los no convergentes y los HAR fuera de rango.
+- El HAR usa retornos diarios al cuadrado, una medida ruidosa. Acepta varianza realizada intradía cuando haya datos aptos.
+- ARIMA no está incluido.
+
+### Comparación
+
+- **Pérdida principal:** QLIKE en varianza y error cuadrático en retorno. RMSE y MAE de volatilidad se informan, pero no deciden: con h corto premian pronósticos por debajo de la volatilidad real.
+- **Por fecha:** se promedia entre activos en cada fecha y se prueba la serie de fechas. Las barras de activos distintos en un mismo día no cuentan como observaciones independientes.
+- **Inferencia:** varianza de largo plazo por cosenos (Lazarus et al., 2018), intervalo del 95 % y corrección de Holm sobre todos los modelos y horizontes de cada comparación.
+- **Muestra:** con menos de 30 fechas independientes el resultado es `insufficient_sample`. Con 756 barras y paso 5, h = 20 siempre queda ahí: solo hay 25.
+
+La primera versión usaba Newey-West y bootstrap por bloques. En una simulación con modelos iguales y 100 fechas rechazaba el 12 % de las veces en h = 20, en lugar del 5 %. La versión actual rechaza entre el 4.5 % y el 5.6 % en los nueve casos simulados.
+
+### Por qué el ranking de la Fase 4.1 no sirve para elegir modelo
+
+RV20(t+1) es casi toda conocida en t. En la ejecución sintética (5 series, 101 fechas):
+
+| Pronóstico de RV20(t+1) | RMSE | MAE |
+|---|---|---|
+| GARCH | 0.00382 | 0.00252 |
+| Persistencia | 0.00383 | 0.00244 |
+| Predecir cero para el único retorno desconocido | 0.00459 | 0.00252 |
+
+Un pronóstico vacío iguala el MAE de GARCH. Además, en 4.1 las familias ARCH recibieron los 19 retornos conocidos y HAR-RV no, así que la diferencia 0.00490 frente a 0.00806 no compara modelos en igualdad de condiciones. Son números sintéticos; falta repetirlo con datos reales.
+
+### Precios sin ajustar
+
+`StockBarsRequest` no fija `adjustment` y Alpaca devuelve `raw` por defecto. La muestra de 4.1 incluye los splits 10:1 de NVDA y AVGO de 2024, que aparecerían como caídas falsas cercanas al 90 %. Está por confirmar con datos. `validate_forecasts.py` se detiene ante un retorno diario mayor que 0.64 en logaritmo. No detecta splits 3:2: no sustituye a #12.
+
+### Ejecución
+
+```powershell
+python validate_forecasts.py --synthetic --jobs 4
+python validate_forecasts.py --csv-dir <carpeta> --evaluation-end 2026-06-30
+```
+
+`protocol.json` se escribe antes de calcular, con configuración, modelos, pérdidas, versiones y hash de los datos. `--evaluation-end` deja sin abrir las etiquetas posteriores. Lo ya visto en 4.1 es muestra de desarrollo: una prueba final limpia exige datos nuevos.
+
+## 2. Snapshots, etiquetas y particiones (#16)
+
+| Módulo | Contenido |
+|---|---|
+| `decision_snapshots.py` | Una fila al detectar y otra al confirmar, copiadas del `PatternResult` de esa barra. Sin `score_max`, estado final ni evidencia final. |
+| | Etiquetas en tabla aparte. `mature` solo si su última barra estuvo disponible antes de `as_of`; si no, `immature` y sin valor parcial. |
+| | Manifiesto de folds en JSON y un verificador que recalcula la purga desde los índices guardados. |
+| `data_freeze.py` | Copia inmutable de las barras con SHA-256 e identificador derivado del contenido. Exige fuente, feed, ajuste y timeframe. |
+| `window_preprocessor.py` | Escalado e imputación robustos ajustados solo con train. |
+| `point_in_time_splits.py` | Copia sin cambios del PR #28 (`b6f79a30`). |
+
+`decision_at` es la disponibilidad de la barra y la aporta quien llama. Si falta, el código falla. Los datos congelados son datos con licencia: no se suben a Git.
+
+**Límites.** La etiqueta parte del cierre de la barra de decisión, que no es un precio ejecutable. Detección y confirmación de un mismo episodio pueden caer en folds distintos: la purga evita la fuga de etiquetas, no la dependencia entre ellas. Falta conectar el contrato temporal de #11 y probar con varios activos reales.
+
+## 3. Reutilización
+
+Origen: [TalyxTerminal](https://github.com/TalyxTerminal/TalyxTerminal) en `d24906dfe47a4798a931ce7824e06b8b2844c7d5`, Apache-2.0. Copia de la licencia en `licenses/TalyxTerminal-Apache-2.0.txt`.
+
+| Componente | Decisión | Motivo y cambios |
+|---|---|---|
+| `generators.py`: `WindowPreprocessor` | Adaptado | Falla si una variable no tiene datos en train; el original la convierte en cero. |
+| `generators.py`: `assert_no_split_leakage` | Adaptado | Comparación estricta: el original admite una etiqueta disponible en el mismo instante de la decisión. |
+| `generators.py`: `build_rolling_splits` | No copiado | El PR #28 ya lo cubre. El original toma el máximo entre activos e ignora los marcados con −1 si otro tiene fecha. |
+| `generators.py`: `check_signal_lookahead` | No copiado | `prefix_check` de Quant ya compara prefijos con igualdad exacta. |
+| `freeze_store.py` | Adaptado en parte | De 1080 líneas se conservan el hash por contenido, el manifiesto, la escritura atómica y la verificación. Sin SQLite, bloqueos, enlaces ni SDK de Talyx, y sin dependencias nuevas. |
+
+**Tests.** `tests/test_talyx_adapted.py` adapta cuatro casos de tres archivos de Talyx: partición con purga, preprocesado frente a valores extremos en test, purga que no deja folds y material corrupto. Se omiten las secciones que dependen de su SDK, SQLite o LightGBM.
+
+## 4. Pendiente
+
+1. Ejecutar con datos reales y ajuste corporativo definido (#10–#13).
+2. Ratificar umbrales, λ, paso, horizontes y familia de Holm.
+3. Revisión científica independiente. El autor no aprueba este trabajo.

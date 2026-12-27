@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-27 — V2: pronósticos futuros y particiones causales (#14, #16; sin resultados reales)
+
+- `validate_forecasts.py` y `src/validation/forecast_*.py`: varianza y retorno futuros a 1, 5, 10 y 20 barras, referencias simples, QLIKE y comparación pareada por fecha con corrección de Holm.
+- `decision_snapshots.py`, `data_freeze.py` y `window_preprocessor.py`: snapshots al detectar y confirmar, etiquetas maduras, manifiesto de folds y datos congelados. Adaptan partes de TalyxTerminal (Apache-2.0).
+- `arch_one_step`: comprobado que no cambia con datos futuros en `arch` 9.0.0.
+- Detalle: [docs/VALIDACION_PRONOSTICOS_V2.md](docs/VALIDACION_PRONOSTICOS_V2.md).
+
 ## 2026-10-03 — Fase 4.1-R: revalidación de regímenes preparada (sin resultados reales)
 
 - `validate_regime_reproducibility.py` y `src/validation/regime_revalidation.py`: HMM2/Markov2 en 8 folds walk-forward más el corte original de 4.1, con convergencia estricta (`converged`/`not_converged`/`fit_failed`), reproducibilidad entre repeticiones con tolerancias documentadas, sensibilidad a semilla y acuerdo entre folds. Salidas en `phase4_1_revalidation/`. `phase4_1_results/` no se modifica.

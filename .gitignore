@@ -10,6 +10,8 @@ phase4_1_revalidation/
 phase5_results/
 phase6_results/*
 phase7_results/
+forecast_validation/
+data_freeze/
 !phase6_results/summary.md
 *.log
 *.tmp
