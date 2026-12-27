@@ -48,4 +48,59 @@ Diferencias entre IEX y SIP en SPY, NVDA y AVGO (500 barras 1Day y 1.118 de 15Mi
 
 Los gaps diarios son casi los mismos en ambos feeds (NVDA: 438 en IEX y 442 en SIP). En estos tres activos, el exceso de gaps no se explica por IEX, sino que apunta al umbral del detector. Son activos muy líquidos: el resultado no se extiende a los demás sin medirlo.
 
-Los permisos de almacenamiento y redistribución siguen sin verificar: RAW se guarda solo en `data_store/`, fuera de Git, y no se publica.
+### Dividendos y cambios de ticker comprobados con datos reales (2026-12-26, hora de Lima)
+
+`validate_corporate_actions.py` en el commit `ec348c3`, con SIP diario del 2021-01-04 al 2026-09-18. El informe no contiene precios ni importes.
+
+**Dividendos.** Se compara, en cada ex-date, el salto de `adjust_as_of(dividends=True)` con el de la serie `all` de Alpaca. Alpaca redondea al centavo, así que un dividendo muy pequeño no se puede contrastar: si faltara, la prueba no lo notaría. De 210 ex-dates con dividendo o split, 189 son evaluables y 187 de ellas coinciden dentro del redondeo.
+
+| Activo | Ex-dates | Evaluables | Error mínimo detectable, mediana (máximo), % del ajuste |
+|---|---|---|---|
+| SPY | 23 | 23 | 0,65 (0,88) |
+| COST, con un dividendo especial | 24 | 24 | 1,07 (1,68) |
+| JPM | 23 | 23 | 1,10 (1,44) |
+| XOM | 23 | 23 | 1,28 (1,62) |
+| MSFT | 23 | 23 | 1,50 (2,15) |
+| QQQ | 23 | 23 | 1,92 (4,84) |
+| AVGO, con un split | 23 | 23 | 2,36 (3,39) |
+| KO | 23 | 23 | 2,47 (3,00) |
+| NVDA, con dos splits | 25 | 4 | 2,25 (4,87) |
+
+En NVDA, 21 dividendos quedan sin contrastar. En las dos fechas que difieren, la lista de dividendos de Alpaca coincide con el importe publicado y la que falla es su serie ajustada:
+
+| Ex-date | Lista de Alpaca / publicado | Serie ajustada de Alpaca / publicado | Causa |
+|---|---|---|---|
+| QQQ 2022-09-19 | 1,00 (dos filas iguales) | 2,00 | Descuenta el dividendo dos veces: 18 puntos básicos en todo el historial anterior |
+| SPY 2026-03-20 | 1,00 | 1,017 | Descuenta un 1,7 % de más: 0,5 puntos básicos; causa desconocida |
+
+Los importes publicados proceden de [stockanalysis.com](https://stockanalysis.com/etf/spy/dividend/) y [digrin.com](https://www.digrin.com/stocks/detail/QQQ/), no del emisor. Conclusión: usar RAW con `adjust_as_of`, no las series ajustadas del proveedor.
+
+**Cambios de ticker.** En FB→META, ANTM→ELV, VIAC→PARA y SQ→XYZ, la fecha listada, `symbol_on` y las barras coinciden. Dos advertencias:
+
+- **Tickers reutilizados.** PARA fue Paramount hasta agosto de 2025 y desde el 2026-08-07 es la antigua BNZI. Pedir PARA hoy devuelve el historial de BNZI, sin aviso. Para una empresa que ya no cotiza hay que fijar la misma fecha en `download_dataset(asof=...)` y en `symbol_on(as_of=...)`.
+- **`asof="-"`** devuelve lo que cotizó con ese ticker, sea de quien sea. En META hay barras de otro activo hasta el 2022-06-08, aunque su cambio a METV figura el 2022-01-31. No se ha identificado de quién son.
+
+Sin comprobar: distribuciones de ganancias de capital, escisiones, activos poco líquidos y cobertura general de deslistados.
+
+### Derechos de uso de los datos de Alpaca (lectura del 2026-12-26, hora de Lima)
+
+Se leyó el texto completo de los tres contratos. No es asesoría legal.
+
+| Documento | Qué dice |
+|---|---|
+| [Customer Agreement](https://files.alpaca.markets/disclosures/library/AcctAppMarginAndCustAgmt.pdf) (V26.2026.07), sección 30 | No reproducir, distribuir, vender ni explotar comercialmente los datos sin permiso escrito de Alpaca. No menciona el almacenamiento propio ni el aprendizaje automático. |
+| [Terms and Conditions](https://files.alpaca.markets/disclosures/library/TermsAndConditions.pdf) (sin fecha; archivo de 2021) | Uso personal y no comercial. No copiar el contenido a otro medio para publicarlo o distribuirlo. |
+| [Master Market Data Services User Agreement](https://files.alpaca.markets/disclosures/library/Alpaca+-+Market+Data+-+Master+Services+Agreement.pdf) (2026-10-19) | No redistribuir datos, tampoco derivados o retrasados (1, 6(b) y 9(a)). Los análisis, modelos y señales propios se pueden usar si no contienen los datos ni permiten recalcularlos (1 y 6(c)). Al terminar, borrar los datos en 5 días hábiles, copias históricas incluidas (20(d)). **No usar los datos para entrenar, ajustar o evaluar un «AI Tool» sin permiso expreso (9(i)); la definición incluye modelos de aprendizaje automático, modelos de lenguaje y agentes, propios o de terceros (1). La misma cláusula prohíbe ofrecer los datos a través de una interfaz para máquinas (por ejemplo, un servidor MCP) o a un «AI Tool» que pueda conservarlos, entrenarse con ellos o usarlos para sus propios fines.** |
+| [Soporte de Alpaca](https://alpaca.markets/support/redistribute-alpaca-api) | No se pueden redistribuir los datos de la API. |
+| [Foro de Alpaca](https://forum.alpaca.markets/t/sip-data-collection/19863) (2026-10-15) | El usuario `Dan_Whitnable_Alpaca` responde que sí a guardar datos en local para investigación, backtesting e informes, con uso personal y no comercial. Es una respuesta informal, no un permiso contractual. |
+
+**Qué contrato se aplica.** Según la sección 2(b) del Master Agreement, los datos recibidos a través de una cuenta de corretaje, plan Basic incluido, siguen bajo los contratos de esa cuenta hasta que Alpaca avise de lo contrario. Una cuenta solo de datos sí queda bajo el Master Agreement. Los textos no aclaran el caso de una cuenta que solo opera en simulación. El tipo de cuenta del proyecto está pendiente de confirmar.
+
+Reglas del proyecto mientras tanto:
+
+- RAW y barras derivadas se guardan solo en local (`data_store/`), fuera de Git. No se publican, tampoco en capturas o fixtures con precios reales.
+- Se publican solo resultados agregados de los que no se puedan recalcular los precios.
+- El uso de datos de Alpaca para entrenar o evaluar modelos de aprendizaje automático (#22, #24) queda pendiente de saber qué contrato rige. El texto no aclara si la prohibición alcanza a modelos estadísticos como HMM o GARCH.
+- Los agentes de IA del proyecto trabajan con resultados agregados y no leen ni imprimen barras o precios de Alpaca hasta saber qué contrato rige.
+
+El 2026-12-26 se revisaron los archivos de todas las ramas y PR, su historial, y los issues y comentarios: no se encontraron barras ni precios de Alpaca.

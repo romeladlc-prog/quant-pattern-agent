@@ -198,13 +198,21 @@ def total_return_index(dataset: BarDataset, actions: pd.DataFrame, decision_at) 
     return growth.fillna(1.0).cumprod().rename("total_return_index")
 
 
-def symbol_on(actions: pd.DataFrame, current_symbol: str, day: date) -> str:
+def symbol_on(actions: pd.DataFrame, current_symbol: str, day: date, as_of: date | None = None) -> str:
     """Ticker used on ``day`` by the company that trades as ``current_symbol`` now.
+
+    ``as_of`` names the company by its ticker on that date instead, which is needed for
+    delisted companies: PARA was Paramount (before, VIAC) until August 2025 and has been
+    another company since August 2026. Pass the same date as ``asof`` when downloading bars.
 
     Tickers are reused. If on ``day`` the result belonged to a company that later
     renamed itself, this raises instead of mixing two companies.
     """
     changes = actions.loc[actions.type.eq("name_change") & actions.symbol.ne(actions.new_symbol)]
+    if as_of is not None:
+        if as_of < day:
+            raise ValueError("as_of no puede ser anterior a day.")
+        changes = changes.loc[changes.ex_date.map(lambda d: d <= as_of).astype(bool)]
     later = changes.loc[changes.ex_date.map(lambda d: d > day).astype(bool)]
     symbol, chain = current_symbol, set()
     for change in later.sort_values("ex_date", ascending=False).itertuples():

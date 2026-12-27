@@ -6,7 +6,7 @@ import pandas as pd
 import pytest
 
 from src.data import market_calendar as mc
-from src.data.corporate_actions import (Member, Universe, adjust_as_of, normalize_actions,
+from src.data.corporate_actions import (Member, Universe, adjust_as_of, normalize_actions, symbol_on,
                                         total_return_index)
 from tests.data_fixtures import LATE, daily_raw, dataset
 
@@ -125,3 +125,14 @@ def test_missing_fields_have_one_representation_whatever_the_answer_holds():
     for frame in (alone, mixed, normalize_actions({}, LATE)):
         assert frame.dtypes[["split_ratio", "cash", "new_symbol"]].astype(str).tolist() == ["float64", "float64", "object"]
     assert alone.new_symbol.iloc[0] is None and mixed.loc[mixed.type.eq("cash_dividend"), "new_symbol"].iloc[0] is None
+
+
+def test_a_delisted_company_is_found_by_its_ticker_on_a_past_date():
+    actions = normalize_actions({"name_changes": [
+        {"old_symbol": "VIAC", "new_symbol": "PARA", "process_date": "2022-02-17"},
+        {"old_symbol": "BNZI", "new_symbol": "PARA", "process_date": "2026-08-07"}]}, LATE)
+    before = date(2022, 2, 16)
+    assert symbol_on(actions, "PARA", before) == "BNZI"
+    assert symbol_on(actions, "PARA", before, as_of=date(2025, 8, 6)) == "VIAC"
+    with pytest.raises(ValueError, match="as_of"):
+        symbol_on(actions, "PARA", before, as_of=date(2022, 2, 15))
