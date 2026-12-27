@@ -25,4 +25,23 @@ La regla diaria se debe a que Alpaca documenta que las operaciones de horario ex
 
 Limitaciones: Alpaca no informa cuándo se anunció una acción corporativa, así que se usa la ex-date. El calendario es el conocido hoy: el cierre del 09/01/2025 no se sabía con meses de antelación. No hay cobertura verificada de deslistados, por lo que todo universo debe declarar su sesgo.
 
-Alpaca Basic según su documentación, sin comprobar todavía con la cuenta de Romel: historia desde 2016, 200 llamadas por minuto y SIP salvo los últimos 15 minutos ([About Market Data API](https://docs.alpaca.markets/us/docs/about-market-data-api)). Los permisos de almacenamiento y redistribución siguen sin verificar: RAW se guarda solo en `data_store/`, fuera de Git, y no se publica.
+### Acceso comprobado con la cuenta de Romel (2026-12-26, hora de Lima)
+
+`validate_alpaca_access.py` en el commit `246ebbc`, Python 3.12.10 y alpaca-py 0.45.0: 12 de 12 comprobaciones correctas.
+
+- **SIP histórico:** disponible; la primera barra diaria de SPY es del 2016-01-04. Una consulta que incluía la última hora fue rechazada (HTTP 403). El límite exacto de 15 minutos procede de la [documentación](https://docs.alpaca.markets/us/docs/about-market-data-api), no de esta prueba.
+- **Paginación:** 48.170 barras de 15 minutos sin duplicados, en 64 llamadas.
+- **Splits de 2024 en NVDA y AVGO:** `adjust_as_of` coincide con el ajuste de Alpaca con una diferencia máxima de 0,44 puntos básicos en el cierre.
+
+Diferencias entre IEX y SIP en SPY, NVDA y AVGO (500 barras 1Day y 1.118 de 15Min por activo, con las mismas barras en ambos feeds):
+
+| Medida | 1Day | 15Min |
+|---|---|---|
+| Diferencia mediana del cierre, puntos básicos | 1,0 a 2,3 | 0,3 a 0,9 |
+| Volumen IEX / SIP, mediana | 2,0 % a 2,8 % | 3,5 % a 4,5 % |
+| ATR14 IEX / SIP, mediana | 0,989 a 0,993 | 0,947 a 0,973 |
+| Coincidencia de pivotes (Jaccard) | 0,95 a 0,99 | 0,92 a 0,95 |
+
+Los gaps diarios son casi los mismos en ambos feeds (NVDA: 438 en IEX y 442 en SIP). En estos tres activos, el exceso de gaps no se explica por IEX, sino que apunta al umbral del detector. Son activos muy líquidos: el resultado no se extiende a los demás sin medirlo.
+
+Los permisos de almacenamiento y redistribución siguen sin verificar: RAW se guarda solo en `data_store/`, fuera de Git, y no se publica.
