@@ -1,5 +1,7 @@
 # Evaluación técnica de reutilización — OpenTerminalUI, TalyxTerminal y Microsoft Qlib
 
+> **Decisión vigente del OWNER — 26/12/2026:** Claude sustituye a Codex como responsable de desarrollo y coordinación técnica de Quant. Véase [registro de decisión](https://github.com/romeladlc-prog/quant-pattern-agent/issues/6#issuecomment-8106969953). Las menciones históricas a Codex en este documento corresponden al plan anterior y no constituyen instrucciones vigentes. Se conserva el GO incremental, repositorio público, alcance, controles y avances existentes. Política propuesta de modelos: Haiku para lectura no crítica; Opus 5.6 para coordinación, desarrollo y revisión compleja, sujeto a disponibilidad y verificación efectiva en Claude Code. Sin nuevas suscripciones.
+
 24/12/2026. Padre #6; PR documental #7; ejecución a cargo de Codex. Quant sigue público por decisión del OWNER. Baseline propio main eee8c4306f2cc66ed3c324da86783553caad29e3. Esta revisión estática examina árboles Git, código, dependencias, tests existentes, licencias, documentación, releases y registros CI accesibles. No se clonaron ni ejecutaron proyectos externos, no se instalaron dependencias, no se usaron claves, no se comprobó rendimiento local ni se importó código. No es GO de implementación. Complementa [investigación preliminar](REUTILIZACION_OPEN_SOURCE_V2.md), [plan maestro](PLAN_MAESTRO_V2.md) y [backlog](BACKLOG_V2.md).
 
 ## 1. Dictamen ejecutivo
