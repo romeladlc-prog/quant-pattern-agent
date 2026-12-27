@@ -11,7 +11,7 @@ Decisiones tomadas con el audit de Fase 4.1 sobre 756 fechas comunes de ARM, NVD
 | HAR-RV | Benchmark de volatilidad. | RMSE promedio 0.00806 en 4.1, no comparable: las familias ARCH recibieron 19 retornos conocidos y HAR-RV no. |
 | Kalman local level | Especificación recomendada para nivel. | 3% de ajustes en borde; RMSE de innovación 10.76, menor que local linear trend. No produce slope. |
 | Kalman local linear trend | Solo para describir slope, con advertencia. | 57% de ajustes en borde; RMSE de innovación 11.47. |
-| HMM2 y Markov2 | Conservar como descripciones de regímenes, con advertencia. Falta ratificar si siguen como `stable_for_current_use`. | Revalidados con datos reales (27/12/2026): reproducibles, pero el significado del régimen cambia a veces al reajustar. Antes: `legacy_pre_revalidation`: "convergieron en los cinco activos" con el flag permisivo de hmmlearn y Markov sin RNG reproducible; un solo corte por activo, no una prueba de estabilidad futura. Etiquetas arbitrarias. Ver [PHASE_4_1_REVALIDATION.md](phases/PHASE_4_1_REVALIDATION.md). |
+| HMM2 y Markov2 | Conservar solo como descripciones de regímenes. Desde el 27/12/2026 **no** son `stable_for_current_use` (auditoría #8; reversible). | Revalidados con datos reales (27/12/2026): reproducibles, pero el significado del régimen cambia a veces al reajustar. Antes: `legacy_pre_revalidation`: "convergieron en los cinco activos" con el flag permisivo de hmmlearn y Markov sin RNG reproducible; un solo corte por activo, no una prueba de estabilidad futura. Etiquetas arbitrarias. Ver [PHASE_4_1_REVALIDATION.md](phases/PHASE_4_1_REVALIDATION.md). |
 | HMM3 y Markov3 | No considerar estables (siguen experimentales). | `legacy_pre_revalidation`: HMM3 tuvo acuerdo entre inicializaciones irregular; Markov3 convergió en 2/5 activos. |
 | Hurst, Shannon y permutation entropy | Features descriptivas. | No son motores de decisión ni señales. |
 | PELT change points | Descripción retrospectiva. | Fracción robusta ante parámetros: RV20 0.790, slope Kalman 0.814, retornos 0.466. |
@@ -27,7 +27,7 @@ Estas decisiones están codificadas en `src/models/model_status.py` (Fase 6.1). 
 | HAR-RV | `role=benchmark_volatility`, `benchmark_only=true` |
 | Kalman local level | `role=stable_level_state`, validado para `level` |
 | Kalman local linear trend | `role=slope_description`, permitido para `slope_description` con `warning=boundary_estimates_57pct_less_stable`; no aparece en `validated_models` |
-| HMM2, Markov2 | `stable_for_current_use=true` para `regime_description`, `warning=regime_meaning_can_change_between_refits` |
+| HMM2, Markov2 | permitidos para `regime_description`, no estables, `warning=regime_meaning_can_change_between_refits` |
 | HMM3, Markov3 | `experimental=true`, `warning=unstable_across_assets` |
 | PELT | Descripción retrospectiva; útil en RV20 y slope Kalman, no en retornos |
 | Hurst, entropías | `descriptive_feature` |
@@ -53,7 +53,7 @@ La implementación de Kalman de Fase 4 no cambió: `fit_local_linear_trend` sigu
 | Score | `convergence_score` en [0,1]: media ponderada de componentes, cada uno `S/(E+A)`. Pesos heurísticos en `src/patterns/config.py`, **no optimizados**. | Mide convergencia de evidencia, no probabilidad, retorno ni señal. Optimizarlo exigiría la Fase 8 con validación fuera de muestra. |
 | Evidencia ausente | `None`, excluida del componente; un componente sin evidencia evaluable se excluye del score. | La ausencia de contexto no se convierte en cero ni en penalización. |
 | Evidencia en contra | Siempre se calcula y se reporta en `evidence_against`; reduce el componente. | No se oculta evidencia contradictoria. |
-| Modelos de régimen | Solo HMM2 y Markov2 (`validated_models("regime_description")`); 3 estados nunca se consultan. | Decisión de Fase 4.1. |
+| Modelos de régimen | Solo HMM2 y Markov2 (`allowed_models("regime_description")`); 3 estados nunca se consultan. | Decisión de Fase 4.1. |
 | Re-ajuste | Walk-forward por posición de barra (`min_train` 252 en 1Day, 150 en 4Hour; cada 63/42 barras); salidas filtradas, no suavizadas. | Prefijo invariante; coste razonable. |
 | Markov2 | `fit_markov_regimes` pasa `rng` a statsmodels ≥ 0.15. | Sin ello el ajuste cambiaba entre ejecuciones (hallado por los tests de prefijo). |
 | GARCH en patrones | Recursión GARCH(1,1) explícita con backcast del entrenamiento. | El filtro fijo de `arch` usa límites de varianza de toda la muestra (fuga de ~2e-7). |

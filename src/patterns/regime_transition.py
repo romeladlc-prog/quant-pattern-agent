@@ -1,4 +1,4 @@
-"""Regime transitions from validated two-state models only (HMM2, Markov2).
+"""Regime transitions from the two-state models only (HMM2, Markov2).
 
 ``to_high_vol_regime_transition`` / ``to_low_vol_regime_transition``. A
 candidate opens when either model's filtered high-volatility probability
@@ -6,10 +6,13 @@ crosses 0.5 versus ``lag_bars`` earlier (same parameter set). It is
 confirmed when both models give the new regime >= 0.6 for
 ``regime_confirm_bars`` consecutive bars, and invalidated when both fall
 back below 0.4. Three-state models are never consulted.
+
+Each crossing uses one parameter set, but the confirmation streak and the
+invalidation can span a refit: ``crosses_refit`` in the episode table marks it.
 """
 from __future__ import annotations
 
-from src.models.model_status import validated_models
+from src.models.model_status import allowed_models
 
 from .base import History, Observation, PatternDetector, clean, num
 from .common import regime_values
@@ -32,8 +35,8 @@ class RegimeTransitionDetector(PatternDetector):
     def observe(self, h: History) -> Observation:
         r = h.now
         hmm, hmm_lag, mk, mk_lag = regime_values(r)
-        validated = set(validated_models("regime_description"))
-        models_ok = set(REQUIRED_MODELS) <= validated and (hmm is not None or mk is not None)
+        allowed = set(allowed_models("regime_description"))
+        models_ok = set(REQUIRED_MODELS) <= allowed and (hmm is not None or mk is not None)
         threshold = THRESHOLDS["regime_probability"]
         crossings = [self._new(a) >= threshold > self._new(b)
                      for a, b in ((hmm, hmm_lag), (mk, mk_lag)) if a is not None and b is not None]

@@ -174,7 +174,7 @@ def test_regime_transition_candidate_then_confirmed():
 
 
 def test_regime_transition_requires_validated_models(monkeypatch):
-    monkeypatch.setattr(regime_transition, "validated_models", lambda purpose: ["hmm3", "markov3"])
+    monkeypatch.setattr(regime_transition, "allowed_models", lambda purpose: ["hmm3", "markov3"])
     assert set(states(run(RegimeTransitionDetector, "to_high_vol", regime_rows()))) == {"inactive"}
 
 
@@ -268,3 +268,19 @@ def test_scores_bounded_and_named_as_convergence():
     rows = exhaustion_rows(EXH_UP, "high", 103.0, -0.1)
     for result in run(ExhaustionDetector, "bearish", rows):
         assert 0 <= result.score <= 1 and result.score_kind == "convergence_score"
+
+
+def test_episodes_judged_with_two_parameter_sets_are_marked():
+    from src.patterns.engine import episode_table, run_pattern_engine
+    from synthetic import random_walk
+    results = run_pattern_engine("S", "1Day", random_walk(200, 3), use_quant=False).results
+    assert not episode_table(results).crosses_refit.any()  # no models, no refit
+    refit = 100
+    for r in results:
+        r.regime_context["quant_fit_index"] = 0 if r.bar_index < refit else refit
+    table = episode_table(results)
+    index = {r.timestamp: r.bar_index for r in results}
+    for row in table.itertuples():
+        first = index[row.first_detected_at]
+        assert row.crosses_refit == (first - 2 < refit <= first + row.bars_active - 1), row
+    assert 0 < table.crosses_refit.sum() < len(table)

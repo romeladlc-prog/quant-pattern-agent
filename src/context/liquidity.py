@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime, timezone
 from io import StringIO
 import os
 
@@ -52,6 +51,15 @@ def _fred_get(url: str, params: dict, timeout: int, secret: str | None = None) -
                            f"{redact_secrets(str(error), extra)}") from None
 
 
+def _fred_today(now: pd.Timestamp | None = None) -> str:
+    """Current date at the St. Louis Fed; FRED rejects a later ``realtime_end``.
+
+    The UTC date is already tomorrow during the US evening.
+    """
+    now = pd.Timestamp.now(tz="UTC") if now is None else now
+    return now.tz_convert("America/Chicago").date().isoformat()
+
+
 def fetch_fred_series(name: str, start: str, api_key: str | None = None,
                       timeout: int = 30) -> pd.DataFrame:
     """ALFRED vintages if keyed; otherwise current-revision CSV, current use only.
@@ -65,7 +73,7 @@ def fetch_fred_series(name: str, start: str, api_key: str | None = None,
         response = _fred_get(FRED_OBSERVATIONS_URL,
             {"series_id": spec.series_id, "api_key": key, "file_type": "json",
              "observation_start": start, "realtime_start": start,
-             "realtime_end": datetime.now(timezone.utc).date().isoformat(),
+             "realtime_end": _fred_today(),
              "limit": 100000}, timeout, key)
         observations = response.json()["observations"]
         rows = []
