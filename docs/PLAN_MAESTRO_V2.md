@@ -1,5 +1,7 @@
 # QUANT V2.0 — Plan maestro científico y tecnológico
 
+> **Decisión vigente del OWNER — 26/12/2026:** Claude sustituye a Codex como responsable de desarrollo y coordinación técnica de Quant. Véase [registro de decisión](https://github.com/romeladlc-prog/quant-pattern-agent/issues/6#issuecomment-8106969953). Las menciones históricas a Codex en este documento corresponden al plan anterior y no constituyen instrucciones vigentes. Se conserva el GO incremental, repositorio público, alcance, controles y avances existentes. Política propuesta de modelos: Haiku para lectura no crítica; Opus 5.6 para coordinación, desarrollo y revisión compleja, sujeto a disponibilidad y verificación efectiva en Claude Code. Sin nuevas suscripciones.
+
 Fecha: 2026-12-24. Registro de dirección: [issue #6](https://github.com/romeladlc-prog/quant-pattern-agent/issues/6). Línea base: main eee8c4306f2cc66ed3c324da86783553caad29e3. Estado: planificación documental; no implica autorización de desarrollo, merge, despliegue, gasto ni operativa. El roadmap original conserva su numeración e historial. Los criterios técnicos nuevos son propuestas de diseño hasta revisión y aprobación específica.
 
 > **Revisión crítica del 24/12/2026:** [Auditoría científica y técnica V2](AUDITORIA_CIENTIFICA_V2.md). Dictamen documental conforme con observaciones; 4 hallazgos críticos, 6 altos y 3 medios pendientes. El anexo propone criterios y entregas incrementales, sujetos a ratificación y revisión independiente; no supone cierre de hallazgos ni GO de implementación.
