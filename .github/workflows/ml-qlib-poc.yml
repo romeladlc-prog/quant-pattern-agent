@@ -1,0 +1,38 @@
+name: ml-qlib-poc
+on:
+  pull_request:
+    paths: ['poc/ml_qlib/**', 'src/validation/point_in_time_splits.py', '.github/workflows/ml-qlib-poc.yml']
+permissions:
+  contents: read
+env:
+  QLIB_SHA: 8a165037314818e6d6b93dc165841e5582063a74
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: poc/ml_qlib
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install both isolated environments
+        run: |
+          python -m venv "$RUNNER_TEMP/native"
+          python -m venv "$RUNNER_TEMP/qlib"
+          "$RUNNER_TEMP/native/bin/pip" install -q --require-hashes -r requirements-native.txt
+          "$RUNNER_TEMP/qlib/bin/pip" install -q --require-hashes -r requirements-qlib.txt
+          SETUPTOOLS_SCM_PRETEND_VERSION=0.9.9.dev0 "$RUNNER_TEMP/qlib/bin/pip" install -q --no-deps --no-build-isolation \
+            "git+https://github.com/microsoft/qlib@$QLIB_SHA"
+      - name: scikit-learn and MLflow, without Qlib
+        run: '"$RUNNER_TEMP/native/bin/python" -m pytest -q tests'
+      - name: Qlib parity, limits and adapted upstream tests
+        run: '"$RUNNER_TEMP/qlib/bin/python" -m pytest -q tests tests_qlib'
+      - name: Compare engines
+        run: |
+          "$RUNNER_TEMP/native/bin/python" compare.py --native-python "$RUNNER_TEMP/native/bin/python" \
+            --qlib-python "$RUNNER_TEMP/qlib/bin/python" --out "$RUNNER_TEMP/comparison.json"

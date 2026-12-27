@@ -1,5 +1,7 @@
 # Quant Pattern Agent
 
+> **Evolución V2.0 (planificación):** consultar el [Plan maestro científico y tecnológico](docs/PLAN_MAESTRO_V2.md) y la [issue #6](https://github.com/romeladlc-prog/quant-pattern-agent/issues/6). Este plan preserva el motor existente y distingue el estado implementado de las ampliaciones propuestas; no implica que V2.0 esté construida.
+
 Sistema cuantitativo en desarrollo para estudiar patrones de mercado con horizonte de *swing trading*. El sistema está completado hasta la **Fase 7: Pattern Engine** (validado con tests sin red y una validación sintética; la validación con datos Alpaca está preparada y pendiente de credenciales). No genera señales de compra o venta, recomendaciones, retornos esperados ni órdenes: el score de patrón mide convergencia de evidencia, no probabilidad.
 
 ## Estado y arquitectura
@@ -33,7 +35,7 @@ Si `py -3.12` no está disponible, instala Python 3.12 o sigue [PHASE4_1_SETUP.m
 
 ## Configuración
 
-Copia `.env.example` a `.env` y completa `ALPACA_API_KEY` y `ALPACA_SECRET_KEY`. `ALPACA_BASE_URL` tiene el valor de paper trading en el ejemplo. `FRED_API_KEY` es opcional para el snapshot macro actual, pero necesaria para solicitar vintages ALFRED y evaluar contexto macro histórico sin usar revisiones futuras. `ALPACA_DATA_FEED` elige el feed de barras para todos los módulos y validadores (`iex` por defecto, disponible en todos los planes; `sip` solo si tu suscripción lo incluye). Nunca subas `.env` ni copies claves en código, logs o incidencias; los mensajes de error de Alpaca y FRED se redactan.
+Copia `.env.example` a `.env` y completa `ALPACA_API_KEY` y `ALPACA_SECRET_KEY`. `ALPACA_BASE_URL` tiene el valor de paper trading en el ejemplo. `FRED_API_KEY` es opcional para el snapshot macro actual, pero necesaria para solicitar vintages ALFRED y evaluar contexto macro histórico sin usar revisiones futuras. `ALPACA_DATA_FEED` elige el feed de barras para todos los módulos y validadores (`sip` por defecto: cubre todas las bolsas y el plan Basic lo ofrece gratis salvo los últimos 15 minutos; `iex` es una sola bolsa). Nunca subas `.env` ni copies claves en código, logs o incidencias; los mensajes de error de Alpaca y FRED se redactan.
 
 ```powershell
 Copy-Item .env.example .env
@@ -78,4 +80,4 @@ Los scripts consultan fuentes externas y pueden tardar varios minutos. El audit 
 
 Alpaca aporta OHLCV y noticias; Cboe aporta VIX; FRED/ALFRED aporta series monetarias y tipos. La amplitud usa una cesta fija de diez acciones, **no** el Nasdaq 100 completo. [docs/DATA_SOURCES.md](docs/DATA_SOURCES.md) documenta frecuencia, timestamps y disponibilidad.
 
-Las conclusiones actuales están en [docs/MODEL_DECISIONS.md](docs/MODEL_DECISIONS.md) y en código en `src/models/model_status.py`. AutoReg y ARIMA siguen como benchmarks; GARCH es la referencia principal de volatilidad por ahora. Las noticias tienen poca cobertura de titulares puntuables, y la liquidez macro histórica **no es apta para backtesting** sin vintages apropiados. Los gaps con IEX son ruidosos y no deben pesar en capas futuras sin recalibración. No se han implementado backtesting, ML supervisado ni Ensemble.
+Las conclusiones actuales están en [docs/MODEL_DECISIONS.md](docs/MODEL_DECISIONS.md) y en código en `src/models/model_status.py`. AutoReg y ARIMA siguen como benchmarks; ningún modelo está validado para pronosticar volatilidad: GARCH y EGARCH quedan como candidatos ([detalle](docs/VALIDACION_PRONOSTICOS_V2.md)). Las noticias tienen poca cobertura de titulares puntuables, y la liquidez macro histórica **no es apta para backtesting** sin vintages apropiados. Los gaps con IEX son ruidosos y no deben pesar en capas futuras sin recalibración. No se han implementado backtesting, ML supervisado ni Ensemble.

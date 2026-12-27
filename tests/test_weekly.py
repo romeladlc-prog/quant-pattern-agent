@@ -1,5 +1,6 @@
 """1Week NORMALIZED bars from 1Day carry is_complete and keep [start, end)."""
 import pandas as pd
+import pytest
 
 from src.data.alpaca_client import normalize_bars
 
@@ -51,3 +52,27 @@ def test_start_mid_week_marks_first_week_partial():
 def test_empty_weekly_has_is_complete_column():
     weekly = normalize_bars(daily_raw(DAYS), "2025-03-03", "2025-03-03 12:00", "1Week")
     assert weekly.empty and "is_complete" in weekly
+
+
+def test_closed_but_undelivered_friday_leaves_the_week_incomplete():
+    end = pd.Timestamp("2025-03-14 20:14", tz="America/New_York")
+    weekly = normalize_bars(daily_raw(DAYS[:-1]), "2025-03-03", end, "1Week")
+    assert weekly.is_complete.tolist() == [True, False]
+
+
+def test_holiday_friday_week_is_complete_after_thursday():
+    days = ["2025-04-14", "2025-04-15", "2025-04-16", "2025-04-17"]
+    weekly = normalize_bars(daily_raw(days), "2025-04-14", "2025-04-18", "1Week")
+    assert weekly.is_complete.tolist() == [True]
+
+
+@pytest.mark.parametrize("unit", ["s", "us", "ns"])
+def test_early_close_drops_postmarket_from_regular_intraday(unit):
+    stamps = pd.date_range("2024-11-29 09:30", "2024-11-29 17:00", freq="15min", inclusive="left",
+                           tz="America/New_York").tz_convert("UTC").as_unit(unit)
+    raw = pd.DataFrame({"open": 1., "high": 1., "low": 1., "close": 1., "volume": 1.},
+                       index=pd.MultiIndex.from_product([["T"], stamps], names=["symbol", "timestamp"]))
+    window = (raw, "2024-11-29", "2024-11-30")
+    assert len(normalize_bars(*window, "15Min")) == 14
+    assert normalize_bars(*window, "1Hour").is_complete.tolist() == [True, True, True, False]
+    assert normalize_bars(*window, "4Hour").is_complete.tolist() == [False]

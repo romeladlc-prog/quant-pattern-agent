@@ -1,4 +1,4 @@
-"""Validated role of each Phase 4 model, from the Phase 4.1 audit.
+"""Validated role of each Phase 4 model, from the Phase 4.1 audit and issue #14.
 
 Metadata only: it does not block fitting any model. Later layers must read it
 before treating a model output as a validated component. Evidence and limits
@@ -29,10 +29,12 @@ MODEL_STATUS = {status.name: status for status in (
                 warning="no_stable_edge_over_zero_return"),
     ModelStatus("arima", "return", "benchmark_return", benchmark_only=True,
                 warning="no_stable_edge_over_zero_return"),
-    ModelStatus("garch", "volatility", "primary_volatility",
-                stable_for_current_use=True, validated_for=("volatility_forecast",)),
-    ModelStatus("egarch", "volatility", "complementary_volatility",
-                stable_for_current_use=True, validated_for=("volatility_forecast",)),
+    # No model is validated for volatility_forecast: see VALIDACION_PRONOSTICOS_V2.md.
+    ModelStatus("garch", "volatility", "candidate_volatility",
+                warning="no_clear_gain_over_persistence_or_ewma",
+                validated_for=("volatility_description",)),
+    ModelStatus("egarch", "volatility", "candidate_volatility",
+                warning="unstable_forecasts_nvda_avgo_2024"),
     ModelStatus("gjr_garch", "volatility", "possibly_redundant_volatility",
                 warning="close_to_garch_fit_failure_avgo"),
     ModelStatus("har_rv", "volatility", "benchmark_volatility", benchmark_only=True),
@@ -41,9 +43,11 @@ MODEL_STATUS = {status.name: status for status in (
     ModelStatus("kalman_local_linear_trend", "state_space", "slope_description",
                 warning="boundary_estimates_57pct_less_stable",
                 validated_for=("slope_description",)),
-    ModelStatus("hmm2", "regime", "regime_description", stable_for_current_use=True,
+    ModelStatus("hmm2", "regime", "regime_description",
+                warning="regime_meaning_can_change_between_refits",
                 validated_for=("regime_description",)),
-    ModelStatus("markov2", "regime", "regime_description", stable_for_current_use=True,
+    ModelStatus("markov2", "regime", "regime_description",
+                warning="regime_meaning_can_change_between_refits",
                 validated_for=("regime_description",)),
     ModelStatus("hmm3", "regime", "regime_description", experimental=True,
                 warning="unstable_across_assets"),

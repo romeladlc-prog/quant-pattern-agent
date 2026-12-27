@@ -6,9 +6,12 @@
 .uv_cache/
 .agents/
 phase4_1_results/
+phase4_1_revalidation/
 phase5_results/
 phase6_results/*
 phase7_results/
+forecast_validation/
+data_freeze/
 !phase6_results/summary.md
 *.log
 *.tmp
@@ -21,6 +24,10 @@ __pycache__/
 .ruff_cache/
 .coverage
 htmlcov/
+*.csv
+*.parquet
+mlruns/
+mlflow.db
 *.egg-info/
 .DS_Store
 Thumbs.db
@@ -30,3 +37,5 @@ Thumbs.db
 *.pfx
 *credentials*.json
 *secrets*.json
+data_store/
+data_access_results/

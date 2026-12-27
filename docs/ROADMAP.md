@@ -1,5 +1,7 @@
 # Roadmap
 
+> **Plan de evolución V2.0:** [PLAN_MAESTRO_V2.md](PLAN_MAESTRO_V2.md) · [issue #6](https://github.com/romeladlc-prog/quant-pattern-agent/issues/6). Las fases originales mantienen numeración y estado de la línea base. El plan registra las nuevas decisiones, los PRs abiertos #4/#5 y las puertas de validación; sus ampliaciones no están implementadas.
+
 | Fase | Estado | Alcance |
 |---|---|---|
 | 1. Data Layer | Completada | RAW, NORMALIZED y validación temporal. |

@@ -1,5 +1,51 @@
 # Changelog
 
+## 2026-12-27 — V2: pronósticos futuros y particiones causales (#14, #16)
+
+- `validate_forecasts.py` y `src/validation/forecast_*.py`: varianza y retorno futuros a 1, 5, 10 y 20 barras, referencias simples, QLIKE y comparación pareada por fecha con corrección de Holm.
+- `decision_snapshots.py`, `data_freeze.py` y `window_preprocessor.py`: snapshots al detectar y confirmar, etiquetas maduras, manifiesto de folds y datos congelados. Adaptan partes de TalyxTerminal (Apache-2.0).
+- `model_status`: GARCH y EGARCH pasan a candidatos; ningún modelo queda validado para `volatility_forecast`.
+- Tras la auditoría de #8: las etiquetas empiezan después de `decision_at`, el congelado rechaza índices con información, `--evaluation-end` incluye su fecha y los ajustes usan un hilo BLAS.
+- Regímenes (#5, auditoría D1 y D2): `kappa` y acuerdo en fechas fuera del entrenamiento, semilla alternativa sin semillas compartidas y ninguna ventana reproducible con datos ausentes. `validate_patterns.py` y `validate_regime_reproducibility.py` se detienen ante un split sin ajustar.
+- HMM2 y Markov2 dejan de ser `stable_for_current_use`; `pattern_events.csv` añade `crosses_refit`. Los episodios no cambian.
+- `fetch_fred_series` pide datos hasta la fecha de Chicago: con la fecha UTC, FRED rechazaba la consulta cada noche en EE. UU.
+- `arch_one_step`: comprobado que no cambia con datos futuros en `arch` 9.0.0.
+- Detalle: [docs/VALIDACION_PRONOSTICOS_V2.md](docs/VALIDACION_PRONOSTICOS_V2.md).
+
+## 2026-12-27 — V2: contrato de datos point-in-time (#10, #11, #12)
+
+- `src/data/bar_contract.py`: `available_at`, `is_complete` y `quality_flag` por barra; feed, ajuste, ingestión y hash por conjunto; revisiones por fecha de descarga; uniones por disponibilidad que fallan ante tiempos nulos.
+- `src/data/market_calendar.py`: feriados, cierres tempranos y horario de verano con `exchange_calendars`.
+- `src/data/corporate_actions.py`: ajuste por splits y dividendos vigentes en `decision_at`, retorno total, cambios de ticker y universos con sesgo declarado.
+- `src/data/alpaca_client.py`: `adjustment="raw"` explícito, corte SIP de 16 minutos, límite de llamadas y errores con causa. Nunca cambia de feed por su cuenta.
+- `download_historical_bars`: en cierres tempranos ya no incluye el post-market como sesión regular, y una semana sin la barra de alguna sesión queda incompleta. La validación de #4 y #5 se ejecutó antes de este cambio.
+- SIP es el feed predeterminado para datos históricos, por decisión de Romel. Las validaciones anteriores se hicieron con IEX. Un `ALPACA_DATA_FEED` ya definido en `.env` prevalece.
+- `src/patterns/evidence.py`: la unión entre timeframes usa `available_at` cuando las barras lo traen. Con barras antiguas no cambia nada.
+- `validate_alpaca_access.py`: prueba de acceso real con informe sin claves ni precios. Ejecutada con la cuenta de Romel: 12 de 12; resultados en `docs/DATA_SOURCES.md`.
+- Partes adaptadas de TalyxTerminal (Apache-2.0): `third_party/TalyxTerminal/README.md`.
+
+## 2026-10-03 — Fase 4.1-R: revalidación de regímenes preparada (sin resultados reales)
+
+- `validate_regime_reproducibility.py` y `src/validation/regime_revalidation.py`: HMM2/Markov2 en 8 folds walk-forward más el corte original de 4.1, con convergencia estricta (`converged`/`not_converged`/`fit_failed`), reproducibilidad entre repeticiones con tolerancias documentadas, sensibilidad a semilla y acuerdo entre folds. Salidas en `phase4_1_revalidation/`. `phase4_1_results/` no se modifica.
+- Resultados de regímenes de 4.1 marcados `legacy_pre_revalidation` en la documentación y en el texto de `summarize_phase4_1.py`. La decisión sobre HMM2/Markov2 no cambia hasta tener datos reales.
+- `tests/test_regime_revalidation.py` (8 tests) y paso sintético en CI.
+
+## 2026-10-03 — Fase 7.1 (cont.): `macro_status` causal por barra
+
+- Causa 3, hallada con datos reales: sin `FRED_API_KEY` las filas del CSV de FRED tienen `available_at` = hora de descarga. Truncadas a T desaparecían (`missing`), pero la ejecución completa marcaba todas las barras como `excluded_not_asof_safe`.
+- `build_external_context` decide `macro_status` y `news_quality` por barra con filas `available_at <= cierre`. Estados: `missing` (no suministrado), `not_yet_available`, `excluded_not_asof_safe`, `asof_safe`.
+- `--debug-prefix` muestra la primera fila externa que solo ve la ejecución completa. `--synthetic` añade macro tipo FRED CSV en SYN_A.
+- `tests/test_macro_context_causality.py`: 10 tests (108 en total).
+
+## 2026-10-02 — Fase 7.1: causa raíz del fallo de prefijo con datos reales
+
+- Causa 1: un timeframe de contexto sin barras cerradas en T (4Hour/1Hour, descargados solo 400/90 días) se omitía en la ejecución hasta T y se adjuntaba en la completa, así que `mtf_context` cambiaba de claves en todas las barras pasadas. Ahora siempre se adjunta, con valores ausentes (`attach_empty_timeframe`).
+- Causa 2, oculta tras la 1: HMM2 no era reproducible bit a bit (KMeans de sklearn con OpenMP multihilo dentro de hmmlearn). `fit_hmm_regimes` ajusta con un hilo OpenMP.
+- `Model is not converging` (hmmlearn, EM con log-verosimilitud decreciente) no causa el fallo de prefijo, pero ya no pasa sin bandera: `fit_quality`/`seed_quality` en `fit_hmm_regimes`, columnas `*_fit_converged` por barra en el contexto cuantitativo, claves en `regime_context`/`volatility_context` y nota `model_not_converged:<modelos>`.
+- `validate_patterns.py --debug-prefix`: ante un fallo de prefijo informa del primer timestamp, patrón, campo e input divergente y su módulo, y relanza el mismo error.
+- `--synthetic` incluye contexto 4Hour/1Hour tardío (último 20% de SYN_A), que reproduce el fallo real con el código anterior.
+- 6 tests nuevos (98 en total). Detalle e impacto en [docs/phases/PHASE_7_1_PREFIX_FIX.md](docs/phases/PHASE_7_1_PREFIX_FIX.md).
+
 ## 2026-10-02 — Fase 6.1: corrección de dtype en `detect_breakouts`
 
 - `failure_bars` y `relative_volume` salen siempre como `float64` (ausente = NaN). Antes, un frame sin ningún fallo dejaba `failure_bars` como `object`/`None` y uno con fallos como `float64`/`NaN`, por lo que la comparación por prefijo de `validate_structure.py` fallaba (`None != nan`) aunque los eventos fueran idénticos. Sin cambios en la lógica de detección.

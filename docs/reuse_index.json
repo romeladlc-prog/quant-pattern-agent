@@ -1,0 +1,41 @@
+{
+  "copies": [
+    {
+      "path": "third_party/TalyxTerminal/LICENSE",
+      "upstream": "TalyxTerminal/TalyxTerminal",
+      "commit": "d24906dfe47a4798a931ce7824e06b8b2844c7d5",
+      "upstream_path": "LICENSE",
+      "blob": "75b52484ea471f882c29e02693b4f02dba175b5e",
+      "license": "Apache-2.0",
+      "needed_by": [
+        "src/data/corporate_actions.py",
+        "src/validation/data_freeze.py",
+        "src/validation/window_preprocessor.py"
+      ]
+    },
+    {
+      "path": "third_party/TalyxTerminal/NOTICE",
+      "upstream": "TalyxTerminal/TalyxTerminal",
+      "commit": "d24906dfe47a4798a931ce7824e06b8b2844c7d5",
+      "upstream_path": "NOTICE",
+      "blob": "b09d4aee8d4a9407a2a758044d9a600473e9877e",
+      "license": "Apache-2.0",
+      "needed_by": [
+        "src/data/corporate_actions.py",
+        "src/validation/data_freeze.py",
+        "src/validation/window_preprocessor.py"
+      ]
+    },
+    {
+      "path": "poc/ml_qlib/licenses/Qlib-MIT.txt",
+      "upstream": "microsoft/qlib",
+      "commit": "8a165037314818e6d6b93dc165841e5582063a74",
+      "upstream_path": "LICENSE",
+      "blob": "9e841e7a26e4eb057b24511e7b92d42b257a80e5",
+      "license": "MIT",
+      "needed_by": [
+        "poc/ml_qlib/tests_qlib/test_upstream_adapted.py"
+      ]
+    }
+  ]
+}
