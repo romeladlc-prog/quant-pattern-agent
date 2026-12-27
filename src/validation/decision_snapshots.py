@@ -83,39 +83,43 @@ def decision_snapshots(results: list[PatternResult], available_at: pd.Series,
     return out[SNAPSHOT_COLUMNS].sort_values(["decision_at", "pattern", "kind"], ignore_index=True)
 
 
-def snapshot_labels(snapshots: pd.DataFrame, close: pd.Series, available_at: pd.Series,
+def snapshot_labels(snapshots: pd.DataFrame, bars: pd.DataFrame, available_at: pd.Series,
                     horizon: int, as_of: pd.Timestamp) -> pd.DataFrame:
-    """Future log return and variance over ``horizon`` bars after the decision bar.
+    """Future log return and variance over ``horizon`` whole bars after the decision.
 
-    ``close`` belongs to one ticker and timeframe. The start is the decision
-    bar's close: this is a statistical label, not an executable entry price. A
-    label is ``mature`` only when its last bar was available strictly before
-    ``as_of``; otherwise it is ``immature`` and carries no partial value.
+    ``bars`` holds ``open`` and ``close`` of one ticker and timeframe, indexed by
+    bar start. The label runs from the open of the first bar that starts strictly
+    after ``decision_at``, so no price printed before the decision enters it. The
+    gap up to that open is left out: this is a statistical label, not a fill
+    price. A label is ``mature`` only when its last bar was available strictly
+    before ``as_of``; otherwise it is ``immature`` and carries no partial value.
     """
     if horizon < 1:
         raise ValueError("horizon must be >= 1")
     if snapshots[["ticker", "timeframe"]].drop_duplicates().shape[0] > 1:
         raise ValueError("label one ticker and timeframe at a time")
-    if not close.index.is_monotonic_increasing or not close.index.is_unique:
-        raise ValueError("close needs a sorted unique index")
-    known = _available(available_at, close.index)
-    logs = np.log(close.to_numpy(dtype=float))
+    if not bars.index.is_monotonic_increasing or not bars.index.is_unique:
+        raise ValueError("bars need a sorted unique index")
+    known = _available(available_at, bars.index)
+    opens, closes = (np.log(bars[c].to_numpy(dtype=float)) for c in ("open", "close"))
     rows = []
     for snap in snapshots.itertuples():
-        i = close.index.get_loc(snap.bar_timestamp)
-        end = i + horizon
-        when = known.iloc[i+1:end+1].max() if end < len(close) else pd.NaT
+        first = bars.index.searchsorted(snap.decision_at, side="right")
+        end = first + horizon
+        when = known.iloc[first:end].max() if end <= len(bars) else pd.NaT
         row = {"snapshot_id": snap.snapshot_id, "horizon": horizon, "decision_at": snap.decision_at,
+               "label_start": bars.index[first] if first < len(bars) else pd.NaT,
                "label_available_at": when, "status": "immature", "log_return": np.nan,
                "variance": np.nan}
         if when is not pd.NaT and when < as_of:
-            steps = np.diff(logs[i:end+1])
+            steps = np.diff(np.r_[opens[first], closes[first:end]])
             row |= {"status": "mature", "log_return": float(steps.sum()),
                     "variance": float(steps @ steps)}
         rows.append(row)
-    out = pd.DataFrame(rows, columns=["snapshot_id", "horizon", "decision_at", "label_available_at",
-                                      "status", "log_return", "variance"])
-    out["label_available_at"] = pd.to_datetime(out.label_available_at, utc=True)
+    out = pd.DataFrame(rows, columns=["snapshot_id", "horizon", "decision_at", "label_start",
+                                      "label_available_at", "status", "log_return", "variance"])
+    for name in ("label_start", "label_available_at"):
+        out[name] = pd.to_datetime(out[name], utc=True)
     return out
 
 

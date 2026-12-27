@@ -17,6 +17,7 @@ import time
 import numpy as np
 import pandas as pd
 from scipy import stats
+from threadpoolctl import threadpool_limits
 
 from .forecast_models import return_forecasts, variance_forecasts
 from .forecast_targets import daily_log_returns, future_return, future_variance, rv20_next
@@ -33,7 +34,7 @@ class ForecastConfig:
     seed: int = 42
     confidence: float = 0.95
     min_dates: int = 30      # candidate: independent dates needed to report a difference
-    evaluation_end: str | None = None  # labels ending later stay unopened
+    evaluation_end: str | None = None  # last date (inclusive) whose labels are opened
 
     def __post_init__(self):
         if not self.horizons or min(self.horizons) < 1 or len(set(self.horizons)) != len(self.horizons):
@@ -45,13 +46,16 @@ class ForecastConfig:
         return asdict(self)
 
 
+@threadpool_limits.wrap(limits=1)  # ARCH fits change slightly with the BLAS thread count
 def forecast_records(asset: str, close: pd.Series, cfg: ForecastConfig,
                      returns_too: bool = True) -> pd.DataFrame:
     """One row per origin, target, horizon and model. Models refit at every origin."""
     returns = daily_log_returns(close)
     if not len(returns):
         raise ValueError(f"{asset}: no returns")
-    end = pd.Timestamp(cfg.evaluation_end, tz=returns.index.tz) if cfg.evaluation_end else None
+    end = None  # exclusive: a daily bar is stamped a few hours into its own date
+    if cfg.evaluation_end:
+        end = pd.Timestamp(cfg.evaluation_end, tz=returns.index.tz) + pd.DateOffset(days=1)
     variance = {h: future_variance(returns, h) for h in cfg.horizons}
     future = {h: future_return(returns, h) for h in cfg.horizons}
     rv = rv20_next(returns)
@@ -60,7 +64,7 @@ def forecast_records(asset: str, close: pd.Series, cfg: ForecastConfig,
         known = returns.iloc[:t+1]
         base = {"asset": asset, "origin": returns.index[t], "train_rows": t+1}
         horizons = [h for h in cfg.horizons if t + h < len(returns)
-                    and (end is None or returns.index[t+h] <= end)]
+                    and (end is None or returns.index[t+h] < end)]
         if not horizons:
             continue
         started = time.perf_counter()
@@ -136,6 +140,7 @@ def mean_test(diff: np.ndarray, confidence: float = 0.95) -> dict[str, float]:
     Equal-weighted cosine long-run variance with t critical values (Lazarus,
     Lewis, Stock and Watson, 2018). With about 100 dates and overlapping labels
     it rejects true equality far less often than Newey-West or a block bootstrap.
+    Strongly skewed differences still reject 7-8% of the time instead of 5%.
     """
     d = np.asarray(diff, float)
     n = len(d)

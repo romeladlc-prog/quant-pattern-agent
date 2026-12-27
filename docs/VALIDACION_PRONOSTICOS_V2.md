@@ -1,6 +1,6 @@
 # Validación de pronósticos y particiones temporales (#14 y #16)
 
-**Estado:** los pronósticos y los regímenes tienen una primera ejecución real con precios ajustados por split. Las particiones de #16 solo están probadas con series sintéticas. No cambia ningún `model_status` y no cierra AC-04 ni AC-06. Los umbrales son candidatos: falta ratificarlos y una revisión independiente.
+**Estado:** los pronósticos y los regímenes tienen una primera ejecución real con precios ajustados por split. Las particiones de #16 solo están probadas con series sintéticas. GARCH y EGARCH dejan de figurar como validados para pronosticar volatilidad. No cierra AC-04 ni AC-06. Los umbrales son candidatos: falta ratificarlos y una revisión independiente.
 
 ## 1. Pronósticos (#14)
 
@@ -27,7 +27,7 @@
 - **Inferencia:** varianza de largo plazo por cosenos (Lazarus et al., 2018), intervalo del 95 % y corrección de Holm sobre todos los modelos y horizontes de cada comparación.
 - **Muestra:** con menos de 30 fechas independientes el resultado es `insufficient_sample`. Con 756 barras y paso 5, h = 20 siempre queda ahí: solo hay 25.
 
-La primera versión usaba Newey-West y bootstrap por bloques. En una simulación con modelos iguales y 100 fechas rechazaba el 12 % de las veces en h = 20, en lugar del 5 %. La versión actual rechaza entre el 4.5 % y el 5.6 % en los nueve casos simulados.
+La primera versión usaba Newey-West y bootstrap por bloques. En una simulación con modelos iguales y 100 fechas rechazaba el 12 % de las veces en h = 20, en lugar del 5 %. La versión actual rechaza entre el 4.5 % y el 5.6 % en los nueve casos simulados, todos con diferencias simétricas. Con diferencias muy asimétricas (lognormales), algo posible con QLIKE, rechaza entre el 7 % y el 8 %: un p cercano a 0.05 pide cautela.
 
 ### Por qué el ranking de la Fase 4.1 no sirve para elegir modelo
 
@@ -71,6 +71,16 @@ ARM, NVDA, AMD, AVGO y QQQ, 1Day, 101 fechas de decisión, etiquetas hasta el 20
 
 A más de una barra hay además un defecto del evaluador: con errores t la varianza esperada de EGARCH no es finita (Nelson, 1991), y promediar simulaciones no la estima. No se corrige sobre este resultado: queda para el protocolo AC-06/2. Afecta poco al resto, porque solo quita 6 celdas comunes por horizonte y añade 4 comparaciones a la familia de Holm.
 
+**Estado de los modelos.** `volatility_forecast` queda sin ningún modelo validado. GARCH y EGARCH siguen como candidatos. El Pattern Engine usa GARCH solo para describir la volatilidad actual (`volatility_description`); sus resultados no cambian.
+
+### Cambios tras la auditoría independiente ([#8](https://github.com/romeladlc-prog/quant-pattern-agent/issues/8#issuecomment-8108079865))
+
+No se repitió la ejecución real: ninguno cambia su conclusión.
+
+- `--evaluation-end` incluye ahora la fecha indicada. En la ejecución real, con `2026-09-18`, la barra de ese día quedó fuera.
+- Los ajustes usan un solo hilo BLAS y queda en `protocol.json`. Antes, los ARCH variaban hasta 4e-4 en términos relativos según los hilos, así que repetir aquella ejecución no dará cifras idénticas.
+- `validate_forecasts.py` ya no descarga: exige `--synthetic` o `--csv-dir`. La descarga devolvía precios sin ajustar y se detenía en los splits.
+
 ### Ejecución
 
 ```powershell
@@ -85,15 +95,15 @@ python validate_forecasts.py --csv-dir <carpeta> --evaluation-end 2026-06-30
 | Módulo | Contenido |
 |---|---|
 | `decision_snapshots.py` | Una fila al detectar y otra al confirmar, copiadas del `PatternResult` de esa barra. Sin `score_max`, estado final ni evidencia final. |
-| | Etiquetas en tabla aparte. `mature` solo si su última barra estuvo disponible antes de `as_of`; si no, `immature` y sin valor parcial. |
+| | Etiquetas en tabla aparte. Van desde la apertura de la primera barra que empieza después de `decision_at` hasta el cierre de la última. `mature` solo si su última barra estuvo disponible antes de `as_of`; si no, `immature` y sin valor parcial. |
 | | Manifiesto de folds en JSON y un verificador que recalcula la purga desde los índices guardados. |
-| `data_freeze.py` | Copia inmutable de las barras con SHA-256 e identificador derivado del contenido. Exige fuente, feed, ajuste y timeframe. |
+| `data_freeze.py` | Copia inmutable de las barras con SHA-256 e identificador derivado del contenido. Exige fuente, feed, ajuste y timeframe, y rechaza un índice con información, que se perdería. |
 | `window_preprocessor.py` | Escalado e imputación robustos ajustados solo con train. |
 | `point_in_time_splits.py` | Copia sin cambios del PR #28 (`b6f79a30`). |
 
 `decision_at` es la disponibilidad de la barra y la aporta quien llama. Si falta, el código falla. Los datos congelados son datos con licencia: no se suben a Git.
 
-**Límites.** La etiqueta parte del cierre de la barra de decisión, que no es un precio ejecutable. Detección y confirmación de un mismo episodio pueden caer en folds distintos: la purga evita la fuga de etiquetas, no la dependencia entre ellas. Falta conectar el contrato temporal de #11 y probar con varios activos reales.
+**Límites.** La etiqueta parte de una apertura posterior a la decisión, que no es un precio de ejecución garantizado, y deja fuera el movimiento entre la decisión y esa apertura. Detección y confirmación de un mismo episodio pueden caer en folds distintos: la purga evita la fuga de etiquetas, no la dependencia entre ellas. Falta conectar el contrato temporal de #11 y probar con varios activos reales.
 
 ## 3. Reutilización
 

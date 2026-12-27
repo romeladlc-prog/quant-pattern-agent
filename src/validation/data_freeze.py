@@ -57,7 +57,12 @@ def strip_volatile(value: Any) -> Any:
 
 
 def frame_bytes(frame: pd.DataFrame) -> bytes:
-    """Canonical CSV: UTC ISO timestamps and shortest exact floats."""
+    """Canonical CSV: UTC ISO timestamps and shortest exact floats.
+
+    The index is not stored, so one that carries information is refused.
+    """
+    if frame.index.name is not None or not frame.index.equals(pd.RangeIndex(len(frame))):
+        raise FreezeError("the index would be lost: use reset_index first")
     out = frame.copy()
     for name in out:
         if isinstance(out[name].dtype, pd.DatetimeTZDtype):
@@ -78,8 +83,10 @@ def write_freeze(root: Path, frames: dict[str, pd.DataFrame], info: dict) -> str
     for name in sorted(frames):
         blobs[f"{name}.csv"] = data = frame_bytes(frames[name])
         times = [c for c in frames[name] if isinstance(frames[name][c].dtype, pd.DatetimeTZDtype)]
+        text = [c for c in frames[name] if pd.api.types.infer_dtype(frames[name][c]) == "string"]
         parts.append({"name": name, "file": f"{name}.csv", "sha256": digest(data),
-                      "bytes": len(data), "rows": len(frames[name]), "time_columns": times})
+                      "bytes": len(data), "rows": len(frames[name]), "time_columns": times,
+                      "text_columns": text})
     manifest = {"schema": SCHEMA, "info": strip_volatile(info), "parts": parts}
     raw = encoded(manifest)
     freeze_id = "frz_" + digest(raw)[:32]
@@ -116,7 +123,8 @@ def read_freeze(root: Path, freeze_id: str) -> tuple[dict[str, pd.DataFrame], di
             path = folder/part["file"]
             if digest(path.read_bytes()) != part["sha256"]:
                 raise FreezeError(f"{freeze_id}: {part['file']} changed")
-            frame = pd.read_csv(path, **EXACT_FLOATS)
+            frame = pd.read_csv(path, dtype={c: str for c in part["text_columns"]},
+                                keep_default_na=False, na_values=[""], **EXACT_FLOATS)
             for name in part["time_columns"]:
                 frame[name] = pd.to_datetime(frame[name], utc=True, format="ISO8601")
             frames[part["name"]] = frame

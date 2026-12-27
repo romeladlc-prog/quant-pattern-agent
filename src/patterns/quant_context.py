@@ -10,8 +10,9 @@ and their *filtered* outputs are used between refits:
 * PELT change points run on a trailing window ending at the bar, so a change
   point can only be reported ``cp_min_size`` bars or more after it happens.
 
-Only components marked validated in ``model_status`` are used: HMM2 and
-Markov2 for regimes, Kalman local level for the level, GARCH for volatility.
+Only components allowed in ``model_status`` are used: HMM2 and Markov2 for
+regimes, Kalman local level for the level and GARCH to describe current
+volatility (it is not validated as a forecast).
 Three-state models are never used here.
 
 A fit that does not converge cleanly is still used (no methodology change),
@@ -29,7 +30,7 @@ from arch import arch_model
 
 from src.features.statistical_features import calculate_statistical_features
 from src.models.complexity_models import rolling_complexity
-from src.models.model_status import model_status, validated_models
+from src.models.model_status import allowed_models, model_status, validated_models
 from src.models.regime_models import REGIME_INPUTS, detect_change_points, fit_hmm_regimes, \
     fit_markov_regimes
 from src.models.state_space_models import fit_state_specification, filter_state_specification
@@ -132,8 +133,8 @@ def build_quant_context(bars: pd.DataFrame, config: QuantContextConfig | None = 
         if name not in validated_models("regime_description"):
             raise RuntimeError(f"{name} is not validated for regime_description")
     if "kalman_local_level" not in validated_models("level") or \
-            "garch" not in validated_models("volatility_forecast"):
-        raise RuntimeError("Kalman local level / GARCH not validated")
+            "garch" not in allowed_models("volatility_description"):
+        raise RuntimeError("Kalman local level / GARCH not allowed")
     n = len(bars)
     out = pd.DataFrame(np.nan, index=pd.RangeIndex(n), columns=QUANT_COLUMNS)
     objects = ["cp_rv20_recent", "cp_slope_recent"] + FIT_FLAGS

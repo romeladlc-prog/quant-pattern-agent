@@ -1,9 +1,9 @@
 """Walk-forward evaluation of future volatility and return forecasts (issue #14).
 
-Default mode downloads the Phase 4.1 universe with the Alpaca credentials in
-``.env`` (never printed). ``--csv-dir`` reads ``<ASSET>.csv`` files instead and
-``--synthetic`` runs offline on simulated series, whose numbers describe the
-simulation only. The protocol (configuration, models, losses, data hashes) is
+``--csv-dir`` reads the ``<ASSET>.csv`` files written by
+``export_adjusted_bars.py``: there is no download here, because the shared
+client returns prices with unadjusted splits. ``--synthetic`` runs offline on
+simulated series, whose numbers describe the simulation only. The protocol (configuration, models, losses, data hashes) is
 written before any forecast is computed.
 
 No model status is changed, and no PnL or signal is computed. A series that
@@ -28,8 +28,8 @@ from src.validation.forecast_evaluation import (ForecastConfig, add_losses, fore
 from src.validation.forecast_models import (EGARCH_SIMULATIONS, EWMA_LAMBDA, HAR_BARS,
                                             PERSISTENCE_BARS, RETURN_MODELS, VARIANCE_MODELS)
 from src.validation.forecast_targets import daily_log_returns
-from validate_regime_reproducibility import (ASSETS, common_dates, git_commit, load_csv, load_live,
-                                             synthetic_bars, versions)
+from validate_regime_reproducibility import (ASSETS, common_dates, git_commit, load_csv, synthetic_bars,
+                                             versions)
 
 OUT = Path("forecast_validation")
 PROTOCOL = "AC-06/1"
@@ -45,7 +45,7 @@ def protocol(cfg: ForecastConfig, data: dict[str, pd.DataFrame], meta: dict) -> 
                        for a, f in data.items()},
             "variance_models": VARIANCE_MODELS, "return_models": RETURN_MODELS,
             "fixed": {"ewma_lambda": EWMA_LAMBDA, "persistence_bars": PERSISTENCE_BARS,
-                      "har_bars": HAR_BARS, "egarch_simulations": EGARCH_SIMULATIONS},
+                      "har_bars": HAR_BARS, "egarch_simulations": EGARCH_SIMULATIONS, "blas_threads": 1},
             "primary": PRIMARY, "secondary": SECONDARY, "git_commit": git_commit(),
             "versions": {**versions(), "arch": __import__("arch").__version__}}
     return {**body, "protocol_id": digest(encoded(body))}
@@ -118,13 +118,13 @@ def run(data: dict[str, pd.DataFrame], cfg: ForecastConfig, out: Path, label: st
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    source = parser.add_mutually_exclusive_group()
+    source = parser.add_mutually_exclusive_group(required=True)
     source.add_argument("--synthetic", action="store_true", help="offline synthetic run")
-    source.add_argument("--csv-dir", type=Path, help="read <ASSET>.csv instead of downloading")
+    source.add_argument("--csv-dir", type=Path, help="folder with split-adjusted <ASSET>.csv")
     parser.add_argument("--assets", nargs="+", default=list(ASSETS))
     parser.add_argument("--step", type=int, default=5)
     parser.add_argument("--min-train", type=int, default=252)
-    parser.add_argument("--evaluation-end", help="labels ending after this date stay unopened")
+    parser.add_argument("--evaluation-end", help="last date, inclusive, whose labels are opened")
     parser.add_argument("--synthetic-bars", type=int, default=756)
     parser.add_argument("--jobs", type=int, default=1, help="assets fitted in parallel")
     parser.add_argument("--out", type=Path)
@@ -136,12 +136,8 @@ def main(argv=None):
         if args.synthetic:
             data, meta = synthetic_bars(args.synthetic_bars, args.assets), {"source": "synthetic"}
             out, label = args.out or OUT/"synthetic", "SINTÉTICO (no describe mercados)"
-        elif args.csv_dir:
-            (data, meta), out, label = load_csv(args.csv_dir, args.assets), args.out or OUT, "CSV locales"
         else:
-            data, meta = load_live(args.assets)
-            meta["adjustment"] = "raw (API default, not requested)"
-            out, label = args.out or OUT, "datos Alpaca"
+            (data, meta), out, label = load_csv(args.csv_dir, args.assets), args.out or OUT, "CSV locales"
         _, tests = run(data, cfg, out, label, meta, args.jobs)
     except Exception:
         print("FAIL: " + redact_secrets(traceback.format_exc()))

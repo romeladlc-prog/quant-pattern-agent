@@ -87,28 +87,57 @@ def test_unknown_or_impossible_availability_fails_closed(full):
 
 def test_labels_mature_only_after_their_last_bar_is_available(full):
     frame, _, snaps = full
-    close = frame.set_index("timestamp").close
+    prices = frame.set_index("timestamp")
     known = availability(frame)
     one = snaps.iloc[[0]]
     i = int(one.bar_index.iloc[0])
     ready = known.iloc[i+5]
-    late = snapshot_labels(one, close, known, 5, ready + pd.Timedelta(seconds=1)).iloc[0]
-    exact = snapshot_labels(one, close, known, 5, ready).iloc[0]
+    late = snapshot_labels(one, prices, known, 5, ready + pd.Timedelta(seconds=1)).iloc[0]
+    exact = snapshot_labels(one, prices, known, 5, ready).iloc[0]
     assert late.status == "mature" and exact.status == "immature" and np.isnan(exact.log_return)
-    assert late.log_return == pytest.approx(np.log(close.iloc[i+5]/close.iloc[i]))
+    assert late.log_return == pytest.approx(np.log(prices.close.iloc[i+5]/prices.open.iloc[i+1]))
+    assert late.label_start == prices.index[i+1]
     assert late.label_available_at == ready
     # A bar revised or delivered late delays the label.
     delayed = known.copy()
     delayed.iloc[i+3] = ready + pd.Timedelta(days=9)
-    row = snapshot_labels(one, close, delayed, 5, ready + pd.Timedelta(days=1)).iloc[0]
+    row = snapshot_labels(one, prices, delayed, 5, ready + pd.Timedelta(days=1)).iloc[0]
     assert row.status == "immature"
-    tail = snapshot_labels(snaps.iloc[[-1]], close, known, 300, pd.Timestamp("2100-01-01", tz="UTC"))
+    tail = snapshot_labels(snaps.iloc[[-1]], prices, known, 300, pd.Timestamp("2100-01-01", tz="UTC"))
     assert tail.status.iloc[0] == "immature" and pd.isna(tail.label_available_at.iloc[0])
+
+
+def test_label_starts_after_the_decision_not_after_the_bar_close():
+    """15Min bars with a 16-minute delay: the next bar is already trading when we decide."""
+    index = pd.date_range("2025-03-03 14:30", periods=8, freq="15min", tz="UTC")
+    prices = pd.DataFrame({"open": np.arange(100., 108.), "close": np.arange(100.5, 108.5)}, index=index)
+    known = pd.Series(index + pd.Timedelta(minutes=31), index=index)
+    snap = pd.DataFrame({"snapshot_id": ["x"], "ticker": "S", "timeframe": "15Min",
+                         "bar_timestamp": index[:1], "decision_at": known.iloc[:1].to_numpy()})
+    snap["decision_at"] = pd.to_datetime(snap.decision_at, utc=True)
+    late = pd.Timestamp("2026-01-01", tz="UTC")
+    row = snapshot_labels(snap, prices, known, 1, late).iloc[0]
+    assert row.label_start == index[3] > row.decision_at  # 15:15, decided at 15:01
+    assert row.label_available_at > row.decision_at
+    assert row.log_return == pytest.approx(np.log(103.5/103))
+    assert row.variance == pytest.approx(row.log_return**2)
+    changed = prices.copy()
+    changed.iloc[:3] *= 5  # nothing traded before the decision matters
+    assert snapshot_labels(snap, changed, known, 1, late).log_return.iloc[0] == row.log_return
+    # A bar starting at the very instant of the decision is not after it.
+    tie = snap.assign(decision_at=index[3])
+    assert snapshot_labels(tie, prices, known, 1, late).label_start.iloc[0] == index[4]
+    # Five whole bars fit after the decision; a sixth does not exist yet.
+    assert snapshot_labels(snap, prices, known, 5, late).status.iloc[0] == "mature"
+    assert snapshot_labels(snap, prices, known, 6, late).status.iloc[0] == "immature"
+    # Decision revised to after the last bar: no start, no label.
+    end = snapshot_labels(snap.assign(decision_at=late), prices, known, 1, late).iloc[0]
+    assert end.status == "immature" and pd.isna(end.label_start)
 
 
 def make_manifest(full, horizon=10, **sizes):
     frame, _, snaps = full
-    labels = snapshot_labels(snaps, frame.set_index("timestamp").close, availability(frame), horizon,
+    labels = snapshot_labels(snaps, frame.set_index("timestamp"), availability(frame), horizon,
                              pd.Timestamp("2100-01-01", tz="UTC"))
     d, a = decision_clock(labels)
     return fold_manifest(d, a, ID, **({"train_size": 20, "validation_size": 5, "test_size": 10,
@@ -173,6 +202,17 @@ def test_freeze_round_trip_identity_and_tampering(tmp_path):
     with pytest.raises(FreezeError):
         write_freeze(tmp_path, {"S": frame}, INFO)  # never trusts a damaged copy
     assert not list(tmp_path.glob(".staging-*"))
+
+
+def test_freeze_refuses_an_index_it_would_lose_and_keeps_text(tmp_path):
+    frame = bars(5)
+    for lossy in (frame.set_index("timestamp"), frame.iloc[1:], frame.rename_axis("row")):
+        with pytest.raises(FreezeError, match="index"):
+            write_freeze(tmp_path, {"S": lossy}, INFO)
+    text = pd.DataFrame({"code": ["001", "NA", None], "value": [1.5, np.nan, 2.0]})
+    loaded, _ = read_freeze(tmp_path, write_freeze(tmp_path, {"S": text}, INFO))
+    assert loaded["S"].code.tolist()[:2] == ["001", "NA"] and pd.isna(loaded["S"].code.iloc[2])
+    assert loaded["S"].value.isna().tolist() == [False, True, False]
 
 
 def test_freeze_requires_a_data_description_and_safe_names(tmp_path):

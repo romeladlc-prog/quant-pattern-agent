@@ -84,10 +84,15 @@ def test_labels_end_h_bars_after_the_origin_and_evaluation_end_is_respected(smal
     position = pd.Series(range(len(close)), index=close.index)
     gap = position.loc[base.label_end].to_numpy() - position.loc[base.origin].to_numpy()
     assert (gap == base.horizon).all()
-    end = close.index[300]
+    end = base.loc[base.horizon.eq(1), "label_end"].unique()[2]  # a date where a label ends
     sealed = forecast_records("S", close, ForecastConfig(
         horizons=(1, 20), step=20, evaluation_end=str(end.date())), returns_too=False)
-    assert sealed.label_end.max() <= end
+    assert sealed.label_end.max() == end
+    # Daily bars are stamped at 04:00 or 05:00 UTC: the named date is still included.
+    shifted = close.set_axis(close.index + pd.Timedelta(hours=5))
+    sealed = forecast_records("S", shifted, ForecastConfig(
+        horizons=(1, 20), step=20, evaluation_end=str(end.date())), returns_too=False)
+    assert sealed.label_end.max() == end + pd.Timedelta(hours=5)
 
 
 def test_variance_units_and_drift_term():

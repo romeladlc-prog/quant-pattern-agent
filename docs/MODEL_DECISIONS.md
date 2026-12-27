@@ -5,10 +5,10 @@ Decisiones tomadas con el audit de Fase 4.1 sobre 756 fechas comunes de ARM, NVD
 | Componente | Decisión | Evidencia o límite |
 |---|---|---|
 | AutoReg y ARIMA | `benchmark_only=true`; mantener código. | Cada uno mejoró el RMSE de retorno cero en 2/5 activos; no hubo ventaja estable. ARIMA usó grid reducido p,q=0..2 en walk-forward. |
-| GARCH | Modelo principal de volatilidad **por ahora**. | Menor RMSE promedio cross-asset: 0.00490 frente a RV20 siguiente. |
-| EGARCH | Mantener como complemento. | RMSE promedio 0.00506; ganó en ARM y QQQ, sin superioridad uniforme. |
+| GARCH | Candidato, **no validado para pronosticar** (#14, 27/12/2026). El Pattern Engine lo usa solo para describir la volatilidad actual. | Sin ventaja concluyente sobre persistencia ni EWMA con datos reales. El RMSE 0.00490 de 4.1 medía volatilidad casi toda ya conocida y no permite elegir modelo. |
+| EGARCH | Candidato, **no validado para pronosticar** (#14). | Pronósticos absurdos o fallidos en NVDA y AVGO en 2024. El RMSE 0.00506 de 4.1 tiene el mismo problema. |
 | GJR-GARCH | Posible redundancia; no eliminar aún. | Resultados próximos a GARCH en muchos folds, con un fallo de ajuste en AVGO. |
-| HAR-RV | Benchmark de volatilidad. | RMSE promedio 0.00806, inferior a las familias ARCH en esta muestra. |
+| HAR-RV | Benchmark de volatilidad. | RMSE promedio 0.00806 en 4.1, no comparable: las familias ARCH recibieron 19 retornos conocidos y HAR-RV no. |
 | Kalman local level | Especificación recomendada para nivel. | 3% de ajustes en borde; RMSE de innovación 10.76, menor que local linear trend. No produce slope. |
 | Kalman local linear trend | Solo para describir slope, con advertencia. | 57% de ajustes en borde; RMSE de innovación 11.47. |
 | HMM2 y Markov2 | Conservar como descripciones de regímenes (sin cambios hasta revalidar). | `legacy_pre_revalidation`: "convergieron en los cinco activos" con el flag permisivo de hmmlearn y Markov sin RNG reproducible; un solo corte por activo, no una prueba de estabilidad futura. Etiquetas arbitrarias. Ver [PHASE_4_1_REVALIDATION.md](phases/PHASE_4_1_REVALIDATION.md). |
@@ -21,8 +21,8 @@ Estas decisiones están codificadas en `src/models/model_status.py` (Fase 6.1). 
 | Modelo | Metadata |
 |---|---|
 | AutoReg, ARIMA | `benchmark_only=true`, `role=benchmark_return` |
-| GARCH | `role=primary_volatility`, estable para `volatility_forecast` |
-| EGARCH | `role=complementary_volatility`, estable para `volatility_forecast` |
+| GARCH | `role=candidate_volatility`, permitido para `volatility_description` con `warning=no_clear_gain_over_persistence_or_ewma`; no aparece en `validated_models` |
+| EGARCH | `role=candidate_volatility`, `warning=unstable_forecasts_nvda_avgo_2024`, sin validación de uso |
 | GJR-GARCH | `role=possibly_redundant_volatility`, sin validación de uso |
 | HAR-RV | `role=benchmark_volatility`, `benchmark_only=true` |
 | Kalman local level | `role=stable_level_state`, validado para `level` |

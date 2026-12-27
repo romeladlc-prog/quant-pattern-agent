@@ -10,8 +10,10 @@ from src.models.model_status import allowed_models, model_status, validated_mode
 
 def test_decisions_are_encoded():
     assert model_status("autoreg").benchmark_only and model_status("arima").benchmark_only
-    assert model_status("garch").role == "primary_volatility"
-    assert model_status("egarch").role == "complementary_volatility"
+    for name in ("garch", "egarch"):  # kept as candidates, not validated (#14)
+        status = model_status(name)
+        assert status.role == "candidate_volatility" and status.warning
+        assert not status.stable_for_current_use
     assert model_status("har_rv").role == "benchmark_volatility"
     for name in ("hmm2", "markov2"):
         assert model_status(name).stable_for_current_use
@@ -29,7 +31,8 @@ def test_kalman_purpose_is_explicit():
 
 
 def test_future_layers_cannot_pick_benchmarks_or_experimental():
-    assert validated_models("volatility_forecast") == ["garch", "egarch"]
+    assert validated_models("volatility_forecast") == allowed_models("volatility_forecast") == []
+    assert allowed_models("volatility_description") == ["garch"]
     assert "hmm3" not in allowed_models("regime_description")
     assert set(validated_models("regime_description")) == {"hmm2", "markov2"}
     with pytest.raises(KeyError):
@@ -70,5 +73,5 @@ def test_fit_outputs_carry_status():
         arch = fit_arch_families(features.log_return)
         level = fit_state_specification(100+features.log_return.cumsum(), "local level")
     assert ar["benchmark_only"] and ar["model_status"]["benchmark_only"]
-    assert arch["GARCH"]["model_status"]["role"] == "primary_volatility"
+    assert arch["GARCH"]["model_status"]["role"] == "candidate_volatility"
     assert level["model_status"]["name"] == "kalman_local_level"
