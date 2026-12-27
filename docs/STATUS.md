@@ -13,7 +13,8 @@ Corte: 27/12/2026 UTC (26/12 en Lima). Lo edita solo el coordinador. GitHub prev
 | PR abierto | Contenido | Le falta |
 |---|---|---|
 | #31 | Protocolo de pronósticos AC-06/2 | Aprobación de Romel. Conforme en `56ada98`; lo posterior está por revisar |
-| #36 | Visor con datos SIP e IEX reales | Auditoría y aprobación de Romel |
+| #36 | Visor con datos SIP e IEX reales; corrige E2 | Aprobación de Romel. Conforme en `ba7eb84` |
+| #37 | Propuesta de reutilización para el motor chartista (`be1ec5d`) | Auditoría y decisión de Romel |
 
 ## Frentes activos
 
@@ -24,14 +25,15 @@ Corte: 27/12/2026 UTC (26/12 en Lima). Lo edita solo el coordinador. GitHub prev
 | Datos Alpaca SIP | #10, #11, #12 | Fusionado (#29) |
 | Visor profesional | #20 | `claude/project-thread-l530g6` (PR #36) |
 | Qlib, prueba aislada | #22, #24 | Terminado: no adoptar |
+| Motor chartista, propuesta | #6 | PR #37 |
 | Auditoría independiente | #8 | Hilo "Auditar los avances de Quant V2", dictamen publicado |
 
 Modelos comprobados el 27/12/2026: el alias `opus` ejecuta `claude-opus-5-6` y `haiku` ejecuta `claude-haiku-5-5`, según el identificador que informa cada agente. Las siete definiciones de `.claude/agents/` cargan en Claude Code. Se lanzaron dos: `quant-lector` informó Haiku 5.5 y `quant-auditor-calidad`, Opus 5.6. Las otras cinco usan el mismo alias `opus` y no se han lanzado.
 
 ## Bloqueantes
 
-- E2, visor: rechaza series con `capital_gains_distribution`. Falla de forma segura; se corrige en un PR nuevo.
-- [Auditoría independiente](https://github.com/romeladlc-prog/quant-pattern-agent/issues/8#issuecomment-8109168850): E1, cerrado con #29. Queda E2.
+- E2, visor en main: rechaza series con `capital_gains_distribution`. Falla de forma segura; lo corrige #36.
+- [Auditoría independiente](https://github.com/romeladlc-prog/quant-pattern-agent/issues/8#issuecomment-8109863627): E1 cerrado con #29. E2 corregido en #36, sin fusionar.
 - Cada fusión nueva necesita la aprobación de Romel; las del 27/12 cubrían solo #34 y #29.
 - Regímenes: reproducibles con datos reales, pero la etiqueta puede cambiar de significado al reajustar (#13). HMM2 y Markov2 quedan solo como descripción.
 - Un `ALPACA_DATA_FEED=iex` guardado en `.env` prevalece sobre SIP. Conviene revisarlo en el equipo de Romel.
@@ -45,4 +47,4 @@ Modelos comprobados el 27/12/2026: el alias `opus` ejecuta `claude-opus-5-6` y `
 2. Conectar el visor a datos reales (#20).
 3. Benchmark de 5 activos reales y prueba en Windows (#9).
 
-Decidido por Romel: SIP es la fuente predeterminada de los datos históricos. Pendiente de Romel: licencia propia del repositorio (#8).
+Decidido por Romel: SIP es la fuente predeterminada de los datos históricos. Pendiente de Romel: fusiones de la tabla, propuesta chartista (#37) y licencia propia del repositorio (#8).

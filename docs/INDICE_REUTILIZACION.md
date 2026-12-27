@@ -19,6 +19,18 @@ Un registro por componente. Cada frente informa en su issue y el coordinador act
 | exchange_calendars ≥ 4.13 | Apache-2.0 | Calendario bursátil | Dependencia | `src/data/market_calendar.py` (#29) | No aplica | Incluidas en las 44 | En main, desde #29 |
 | lightweight-charts 5.3.0 | Apache-2.0 | Gráficos | Dependencia | `poc/visual/` (#28) | No aplica | Build en CI | En main, desde #33 |
 
+## Candidatos propuestos, sin adoptar
+
+Motor chartista, PR #37 (`be1ec5d`). No hay código copiado ni dependencias nuevas. Espera la auditoría (#8) y la decisión de Romel. Datos informados por el autor; el detalle y los descartes están en `docs/chartismo/` de ese PR.
+
+| Origen y versión | Licencia | Uso propuesto |
+|---|---|---|
+| TA-Lib 0.8.4 | BSD | Dependencia opcional para velas |
+| neurotrader888/TechnicalAnalysisAutomation `da99c20b` | MIT | Adaptar reglas |
+| sroehling/ChartPatternRecognitionLib `d9bd25c0` | MIT | Portar reglas |
+
+## Descartes y pendientes
+
 Descartado, con su motivo: `drawingEngine.ts` de OpenTerminalUI, que traía #28 (no dibuja ni tiene Fibonacci); `bar_grid`, `bar_gaps.py` y `renames.json` de Talyx (acoplamiento a su SDK y datos del proveedor), y `RollingGen` de Qlib (no purga entrenamiento contra validación).
 
 Pendiente: licencias transitivas del lado Python y su SBOM (el de la interfaz ya lo genera la CI de #33), ahorro frente a desarrollo propio (solo medido en #30) y cierre de los hallazgos de la auditoría (#8). Quant no tiene licencia propia; añadirla es decisión del OWNER.
