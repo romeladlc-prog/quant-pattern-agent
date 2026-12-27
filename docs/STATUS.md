@@ -16,7 +16,7 @@ Corte: 27/12/2026 UTC (26/12 en Lima). Lo edita solo el coordinador. GitHub prev
 | #7 | `3b3d2eb` | Plan y configuración de agentes | Aceptación de Romel |
 | #28 | `b6f79a3` | Visor inicial y purga | Purga conforme; el visor lo sustituye #33 |
 | #29 | `a97c16c` | Datos point-in-time y Alpaca SIP, probado con la cuenta real | Conforme. SIP es la fuente predeterminada |
-| #31, sobre #5 | `1c56ddb` | Pronósticos futuros y snapshots causales, con primera ejecución real | Conforme hasta `c775e26`; el último commit está sin revisar |
+| #31, sobre #5 | `536bdd5` | Pronósticos futuros y snapshots causales, con primera ejecución real | Conforme hasta `1c56ddb`; `536bdd5` está sin revisar |
 | #33, sobre #28 | `ab714cf` | Visor: tres vistas activas y cinco pendientes | Conforme |
 | #30, sobre #28 | `7879e8d` | Qlib frente a scikit-learn: no adoptar | Conforme |
 | #32, sobre #7 | `45e821e` | Línea base, índice y estado | Conforme. Después solo cambia documentación |
@@ -38,16 +38,16 @@ Modelos comprobados el 27/12/2026: el alias `opus` ejecuta `claude-opus-5-6` y `
 
 - [Auditoría independiente](https://github.com/romeladlc-prog/quant-pattern-agent/issues/8#issuecomment-8108457833): sin hallazgos medios abiertos sobre el código.
 - Fusión: ningún PR tiene autorización de Romel. El dictamen no la sustituye.
-- Regímenes de #5: repetición con datos reales y métricas nuevas en curso (#13). Hasta entonces sus cifras no prueban estabilidad.
+- Regímenes: reproducibles con datos reales, pero la etiqueta puede cambiar de significado al reajustar (#13). HMM2 y Markov2 quedan solo como descripción.
 - Un `ALPACA_DATA_FEED=iex` guardado en `.env` prevalece sobre SIP. Conviene revisarlo en el equipo de Romel.
-- Macro sin probar: falta `FRED_API_KEY`.
+- Macro con datos reales: validación en curso en el equipo de Romel (#13).
 - Las ejecuciones reales se hacen en el equipo de Romel; la nube no tiene credenciales.
 - #16 tiene una base sintética en #31; su cierre espera a #11 y #13. El ML real espera datos aptos.
 
 ## Próximo paso
 
-1. Romel decide la fusión. Candidata y orden recomendado en [LINEA_BASE_V2.md](LINEA_BASE_V2.md).
-2. Terminar la repetición de los regímenes (#13).
+1. Romel decide la fusión tras la revisión de la candidata, PR #34. Orden recomendado en [LINEA_BASE_V2.md](LINEA_BASE_V2.md).
+2. Terminar la validación macro (#13).
 3. Benchmark de 5 activos reales (#9).
 
 Decidido por Romel: SIP es la fuente predeterminada de los datos históricos (27/12/2026 UTC). Pendiente de Romel: fusión y licencia propia del repositorio (#8).

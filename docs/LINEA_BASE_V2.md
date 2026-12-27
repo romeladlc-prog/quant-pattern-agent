@@ -24,11 +24,11 @@ Comandos: `python -m pytest -q` y `python validate_patterns.py --synthetic`.
 
 ## Candidata integrada
 
-Reúne los nueve PR en estos SHA, sin fusionar nada en main: #4 `875b66b`, #5 `5f89ac6`, #7 `3b3d2eb`, #28 `b6f79a3`, #29 `a97c16c`, #30 `7879e8d`, #31 `1c56ddb`, #32 y #33 `ab714cf`. Conserva los commits originales de cada rama.
+PR #34, rama `candidata/quant-v2-i1`. Reúne los nueve PR en estos SHA, sin fusionar nada en main: #4 `875b66b`, #5 `5f89ac6`, #7 `3b3d2eb`, #28 `b6f79a3`, #29 `a97c16c`, #30 `7879e8d`, #31 `536bdd5`, #32 y #33 `ab714cf`. Conserva los commits originales de cada rama.
 
 | Prueba | Resultado |
 |---|---|
-| `tests/` completa, con las del visor | 268 aprobadas y 5 subtests |
+| `tests/` completa, con las del visor | 270 aprobadas y 5 subtests |
 | `validate_patterns.py --synthetic` | 4/4 |
 | `validate_regime_reproducibility.py --synthetic`, ARM, 2 repeticiones | correcta |
 | Interfaz: vitest, tipos, compilación, licencias y copias de terceros | 125 aprobadas; lo demás, correcto |
@@ -36,7 +36,7 @@ Reúne los nueve PR en estos SHA, sin fusionar nada en main: #4 `875b66b`, #5 `5
 | `poc/ml_qlib`, sin Qlib y con Qlib | 19 y 43 aprobadas (las 43 incluyen las 19) |
 | `tools/check_reuse.py` | 42 de 42 copias presentes y sin cambios |
 
-Todo con datos sintéticos, en Linux y Python 3.12.3. Falta repetirlo en Windows. La última modificación de #31 (`1c56ddb`: documentación y una advertencia en `model_status.py`) aún no la ha revisado la auditoría.
+Todo con datos sintéticos, en Linux y Python 3.12.3. Falta repetirlo en Windows. Las pruebas de regímenes, navegador y `poc/ml_qlib` se ejecutaron en local con #31 en `1c56ddb`; las demás, en el SHA indicado. La auditoría aún no ha revisado `536bdd5`.
 
 Cambios propios de la candidata: la resolución de los conflictos, `tests/test_context_availability_integration.py` y el índice de copias sin las entradas que #33 sustituye.
 
