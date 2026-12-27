@@ -25,6 +25,8 @@ La regla diaria se debe a que Alpaca documenta que las operaciones de horario ex
 
 Alpaca puede listar dos veces un mismo dividendo (QQQ, ex-date 2022-09-19). El ajuste cuenta una sola vez los importes iguales de una misma ex-date y avisa. Límite: los importes distintos se suman, así que una corrección publicada como segundo registro se sumaría al importe original. El ajuste solo por splits no revisa los dividendos.
 
+`download_actions` recorre todas las páginas: con su límite predeterminado, el SDK de Alpaca se detiene en 1.000 acciones sin avisar. También conserva los tipos que el SDK omite, como las distribuciones de ganancias de capital: estas impiden calcular el retorno total, no el ajuste por splits. Con 34 activos reales desde 2016 (commit `8117eff`), la consulta conjunta y la consulta activo por activo dieron las mismas 1.384 acciones.
+
 Limitaciones: Alpaca no informa cuándo se anunció una acción corporativa, así que se usa la ex-date. El calendario es el conocido hoy: el cierre del 09/01/2025 no se sabía con meses de antelación. No hay cobertura verificada de deslistados, por lo que todo universo debe declarar su sesgo.
 
 ### Acceso comprobado con la cuenta de Romel (2026-12-26, hora de Lima)
