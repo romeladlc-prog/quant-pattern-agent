@@ -1,0 +1,52 @@
+# Línea base de Quant V2 (#9)
+
+Medida el 27/12/2026 (UTC) en Linux x86_64, Python 3.12.3, 4 CPU y 15 GB de RAM, sin credenciales. Versiones exactas en [requirements-baseline-py312.txt](../requirements-baseline-py312.txt). Todo es sintético: no prueba nada sobre datos reales.
+
+## Resultados por rama
+
+Comandos: `python -m pytest -q` y `python validate_patterns.py --synthetic`.
+
+| Rama | SHA | pytest | Sintética | Tiempo pytest / sintética |
+|---|---|---|---|---|
+| main | `eee8c43` | 92 aprobadas | 4/4 | 39 s / 128 s |
+| PR #4 | `875b66b` | 108 aprobadas | 4/4 | 65 s / 115 s |
+| PR #5 (sobre #4) | `5f89ac6` | 116 aprobadas | 4/4 | 75 s / 120 s |
+| PR #28 | `b6f79a3` | 100 aprobadas y 5 subtests | 4/4 | 43 s / 160 s |
+| #5 + #28 + #7 + #29, combinación de prueba | sin publicar | 168 aprobadas y 5 subtests | 4/4 | no comparable |
+
+- La sintética usa 4 activos de 600 barras diarias. Los tiempos son de una sola ejecución en una máquina compartida, así que solo orientan.
+- El issue #6 cita 88 pruebas para main. Eran las de la Fase 7; la Fase 6.1 (PR #3) se fusionó después y hoy son 92.
+- La combinación suma exactamente las pruebas de cada rama: 116 + 8 + 44 = 168.
+
+## Orden de integración
+
+1. #4 y luego #5, después de su validación con datos reales (#13).
+2. #29 y #31, sobre lo anterior.
+3. #28 y #30. Se combinan sin conflicto de texto con lo demás.
+4. #7 y la rama de arranque, solo documentación y herramientas. No dependen de los anteriores.
+
+**Conflicto conocido entre #4 y #29**, en `src/patterns/evidence.py` y `CHANGELOG.md`. En `evidence.py` hay que conservar las dos partes: el `return` de #29, que elimina `_available`, y la función `attach_empty_timeframe` de #4. Con esa resolución pasan las 168 pruebas.
+
+**Conflicto conocido entre #29 y #31:** ambos crean `tests/test_talyx_adapted.py` con contenido distinto. Se pidió a #31 renombrar el suyo. #31 (`518f974`) no está en la combinación medida; su PR informa 162 pruebas aprobadas.
+
+Falta una prueba que ninguna rama puede tener por separado: un timeframe de contexto vacío (#4) con barras que traen `available_at` (#29). Debe añadirse al integrar.
+
+## Componentes y pruebas
+
+Referencia: main `eee8c43`, por importaciones directas en `tests/`.
+
+| Componente | Pruebas |
+|---|---|
+| `src/data` | `test_feed_config`, `test_weekly`, `test_security` |
+| `src/structure` | `test_structure`, `test_levels_asof`, `test_relative_strength`, `test_snapshot_recency` |
+| `src/patterns` | `test_patterns`, `test_pattern_causality`, `test_pattern_state_machine` |
+| `src/models` | `test_model_status` |
+| `src/security.py`, `src/context/liquidity.py` | `test_security` |
+
+Sin prueba que los importe directamente: `context/breadth.py`, `context/market_context.py`, `context/sentiment.py`, `features/statistical_features.py`, `models/complexity_models.py`, `patterns/common.py` y `validation/walk_forward.py`. Puede haber cobertura indirecta; no se midió.
+
+## Pendiente de #9
+
+- Benchmark de CPU, memoria y disco con 5 activos reales, y después con 30 a 50.
+- Medición en el equipo Windows de Romel.
+- Revisión independiente.

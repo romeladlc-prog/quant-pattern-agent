@@ -1,12 +1,42 @@
-# Estado inicial — Quant V2
+# Estado — Quant V2
 
-Corte documental 26/12/2026. Actualizar tras verificar GitHub; no es monitor en tiempo real.
+Corte: 27/12/2026 UTC (26/12 en Lima). Lo edita solo el coordinador. GitHub prevalece si hay diferencias.
 
-- OWNER Romel; Claude ejecutor vigente (issue #6, comentario 8106969953). Repositorio público, cero nuevas suscripciones.
-- main: eee8c4306f2cc66ed3c324da86783553caad29e3.
-- #4: 875b66b3; #5: 5f89ac63, apilado sobre #4. Abiertos, validación real pendiente.
-- #7: documentación V2 en rama docs/quant-v2-plan-maestro, borrador. Esta configuración pertenece a esa rama.
-- #28: b6f79a300b68ce392ec11ebf5e4d5ce58b992ed5, rama feat/v2-reuse-poc. Borrador. CI general 100 pruebas, 5 subtests y 4/4 sintéticas; CI POC 8 Python (incluidas en las generales), 3 frontend y build. Evidencias runs 51693427937 y 51693427964. No certifica navegador, datos reales ni integración.
-- Primer incremento: #9–#13 y #20 en paralelo; #16 después de contrato temporal. Qlib #22/#24 diferido hasta datos aptos.
-- Bloqueantes: revisión independiente G0, acceso SIP de cuenta real, causalidad real, calendario/ajustes, navegador, lock/SBOM y contratos.
-- Próxima acción: iniciar coordinador en Claude Code, verificar acceso y modelos y ejecutar primero la reutilización priorizada en docs/ARRANQUE_REUTILIZACION.md; reservar tareas, probar componentes e integrar los que superen controles. No repetir planificación. No hay agentes activos verificados por este registro.
+- OWNER: Romel. Ejecutor: Claude (issue #6, comentario 8106969953). Repositorio público, cero nuevas suscripciones, sin órdenes reales.
+- Primera prioridad: reutilizar antes de desarrollar ([ARRANQUE_REUTILIZACION.md](ARRANQUE_REUTILIZACION.md)). Registro en [INDICE_REUTILIZACION.md](INDICE_REUTILIZACION.md).
+- Línea base, orden de integración y conflicto conocido: [LINEA_BASE_V2.md](LINEA_BASE_V2.md).
+
+## Ramas y PR
+
+| PR | SHA | Contenido | Le falta |
+|---|---|---|---|
+| main | `eee8c43` | Fases 1 a 7 | — |
+| #4 | `875b66b` | Fallo de prefijo | Validación real |
+| #5, sobre #4 | `5f89ac6` | HMM2/Markov2 | Validación real |
+| #7 | `3b3d2eb` | Plan y configuración | Revisión independiente |
+| #28 | `b6f79a3` | Visor inicial y purga | Navegador, SBOM, revisión |
+| #29 | `095e3ba` | Datos point-in-time y Alpaca SIP | Prueba con cuenta real, revisión |
+| #31, sobre #5 | `518f974` | Pronósticos futuros y snapshots causales | Datos reales, NOTICE de Talyx, revisión |
+| #30, sobre #28 | `ce3882a` | Qlib frente a scikit-learn | Revisión |
+
+## Frentes activos
+
+| Frente | Issues | Rama |
+|---|---|---|
+| Infraestructura y coordinación | #6, #9 | `claude/project-thread-7eopn5` |
+| Validación científica | #13, #14, #16 | `claude/project-thread-u73y2b` (PR #31) |
+| Datos Alpaca SIP | #10, #11, #12 | `claude/project-thread-x92efh` (PR #29) |
+| Visor profesional | #20 | `claude/project-thread-l530g6` |
+| Qlib, prueba aislada | #22, #24 | `claude/project-thread-i3ubm8` (PR #30) |
+
+Modelos comprobados el 27/12/2026: el alias `opus` ejecuta `claude-opus-5-6` y `haiku` ejecuta `claude-haiku-5-5`, según el identificador que informa cada agente. Las siete definiciones de `.claude/agents/` están en la rama, pero aún no se han cargado en una sesión de Claude Code.
+
+## Bloqueantes
+
+- Validación real de #4/#5 y acceso SIP: requieren las credenciales de Alpaca en el equipo de Romel. La nube no las tiene ni alcanza `data.alpaca.markets`.
+- Auditoría independiente (#8): sin iniciar. Ya hay material revisable en #7, #28, #29, #30 y #31.
+- #16 tiene una base sintética en #31; su cierre espera a #11 y #13. El ML real espera datos aptos.
+
+## Próximo paso
+
+Ejecutar las validaciones reales en el equipo de Romel y abrir la auditoría #8. Nada se fusiona antes.
