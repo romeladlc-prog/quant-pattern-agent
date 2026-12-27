@@ -148,7 +148,7 @@ export function laboratory(known: Known): Node[] {
     card("Modelos", h("div", { class: "scroll", tabindex: "0", role: "region", "aria-label": "Modelos" }, h("table", {},
       h("thead", {}, h("tr", {}, ...["Modelo", "Uso previsto", "Estado", "Advertencia"].map(title => h("th", { scope: "col" }, title)))),
       h("tbody", {}, ...Object.values(models).map(model => h("tr", {}, h("td", {}, word(model.name)), h("td", {}, word(model.role)), h("td", {}, model.stable_for_current_use ? "Candidato" : "Solo descriptivo"), h("td", {}, model.warning ? word(model.warning) : "—")))))),
-      h("p", { class: "note" }, `Ningún modelo está validado: falta la revalidación con datos reales. Avisos numéricos en todo el ajuste: ${warnings.length}.`)),
+      h("p", { class: "note" }, `Ningún modelo está validado para pronosticar. Avisos numéricos en todo el ajuste: ${warnings.length}.`)),
   ];
 }
 

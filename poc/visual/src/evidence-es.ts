@@ -23,5 +23,7 @@ export const EVIDENCE: Record<string, string> = {
   volatility_compatible: "volatilidad compatible", volatility_elevated: "volatilidad elevada", volatility_expanding: "volatilidad en expansión", volatility_expansion: "expansión de volatilidad",
   volume_divergence: "divergencia de volumen", volume_on_failure: "volumen en la falla",
   garch: "GARCH", hmm2: "HMM de 2 estados", markov2: "Markov de 2 estados", hurst: "Hurst", kalman_local_level: "Kalman de nivel local", permutation_entropy: "Entropía de permutación",
+  candidate_volatility: "Volatilidad, candidato", volatility_description: "Descripción de la volatilidad",
+  no_clear_gain_over_persistence_or_ewma: "No mejora con claridad a la persistencia ni a EWMA", unstable_forecasts_nvda_avgo_2024: "Pronósticos inestables en NVDA y AVGO en 2024",
   primary_volatility: "Volatilidad principal", regime_description: "Descripción del régimen", descriptive_feature: "Variable descriptiva", stable_level_state: "Estado de nivel estable",
 };
