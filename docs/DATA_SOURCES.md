@@ -50,9 +50,23 @@ Los gaps diarios son casi los mismos en ambos feeds (NVDA: 438 en IEX y 442 en S
 
 ### Dividendos y cambios de ticker comprobados con datos reales (2026-12-26, hora de Lima)
 
-`validate_corporate_actions.py` en el commit `44c3a87`, con SIP diario del 2021-01-04 al 2026-09-18. El informe no contiene precios ni importes.
+`validate_corporate_actions.py` en el commit `ec348c3`, con SIP diario del 2021-01-04 al 2026-09-18. El informe no contiene precios ni importes.
 
-**Dividendos.** Se compara, en cada ex-date, el salto de `adjust_as_of(dividends=True)` con el de la serie `all` de Alpaca, en KO, JPM, XOM, MSFT, COST, NVDA, AVGO, SPY y QQQ (210 ex-dates con dividendo o split). En 208 la diferencia queda dentro del redondeo al centavo. El dividendo especial de COST y los splits de NVDA y AVGO están incluidos. En las otras dos, la lista de dividendos de Alpaca coincide con el importe publicado y la que falla es su serie ajustada:
+**Dividendos.** Se compara, en cada ex-date, el salto de `adjust_as_of(dividends=True)` con el de la serie `all` de Alpaca. Alpaca redondea al centavo, así que un dividendo muy pequeño no se puede contrastar: si faltara, la prueba no lo notaría. De 210 ex-dates con dividendo o split, 189 son evaluables y 187 de ellas coinciden dentro del redondeo.
+
+| Activo | Ex-dates | Evaluables | Error mínimo detectable, mediana (máximo), % del ajuste |
+|---|---|---|---|
+| SPY | 23 | 23 | 0,65 (0,88) |
+| COST, con un dividendo especial | 24 | 24 | 1,07 (1,68) |
+| JPM | 23 | 23 | 1,10 (1,44) |
+| XOM | 23 | 23 | 1,28 (1,62) |
+| MSFT | 23 | 23 | 1,50 (2,15) |
+| QQQ | 23 | 23 | 1,92 (4,84) |
+| AVGO, con un split | 23 | 23 | 2,36 (3,39) |
+| KO | 23 | 23 | 2,47 (3,00) |
+| NVDA, con dos splits | 25 | 4 | 2,25 (4,87) |
+
+En NVDA, 21 dividendos quedan sin contrastar. En las dos fechas que difieren, la lista de dividendos de Alpaca coincide con el importe publicado y la que falla es su serie ajustada:
 
 | Ex-date | Lista de Alpaca / publicado | Serie ajustada de Alpaca / publicado | Causa |
 |---|---|---|---|
@@ -76,7 +90,7 @@ Se leyó el texto completo de los tres contratos. No es asesoría legal.
 |---|---|
 | [Customer Agreement](https://files.alpaca.markets/disclosures/library/AcctAppMarginAndCustAgmt.pdf) (V26.2026.07), sección 30 | No reproducir, distribuir, vender ni explotar comercialmente los datos sin permiso escrito de Alpaca. No menciona el almacenamiento propio ni el aprendizaje automático. |
 | [Terms and Conditions](https://files.alpaca.markets/disclosures/library/TermsAndConditions.pdf) (sin fecha; archivo de 2021) | Uso personal y no comercial. No copiar el contenido a otro medio para publicarlo o distribuirlo. |
-| [Master Market Data Services User Agreement](https://files.alpaca.markets/disclosures/library/Alpaca+-+Market+Data+-+Master+Services+Agreement.pdf) (2026-10-19) | No redistribuir datos, tampoco derivados o retrasados (1, 6(b) y 9(a)). Los análisis, modelos y señales propios se pueden usar si no contienen los datos ni permiten recalcularlos (1 y 6(c)). Al terminar, borrar los datos en 5 días hábiles, copias históricas incluidas (20(d)). **No usar los datos para entrenar, ajustar o evaluar un «AI Tool» sin permiso expreso (9(i)); la definición incluye cualquier modelo de aprendizaje automático, propio o de terceros (1).** |
+| [Master Market Data Services User Agreement](https://files.alpaca.markets/disclosures/library/Alpaca+-+Market+Data+-+Master+Services+Agreement.pdf) (2026-10-19) | No redistribuir datos, tampoco derivados o retrasados (1, 6(b) y 9(a)). Los análisis, modelos y señales propios se pueden usar si no contienen los datos ni permiten recalcularlos (1 y 6(c)). Al terminar, borrar los datos en 5 días hábiles, copias históricas incluidas (20(d)). **No usar los datos para entrenar, ajustar o evaluar un «AI Tool» sin permiso expreso (9(i)); la definición incluye modelos de aprendizaje automático, modelos de lenguaje y agentes, propios o de terceros (1). La misma cláusula prohíbe ofrecer los datos a través de una interfaz para máquinas (por ejemplo, un servidor MCP) o a un «AI Tool» que pueda conservarlos, entrenarse con ellos o usarlos para sus propios fines.** |
 | [Soporte de Alpaca](https://alpaca.markets/support/redistribute-alpaca-api) | No se pueden redistribuir los datos de la API. |
 | [Foro de Alpaca](https://forum.alpaca.markets/t/sip-data-collection/19863) (2026-10-15) | El usuario `Dan_Whitnable_Alpaca` responde que sí a guardar datos en local para investigación, backtesting e informes, con uso personal y no comercial. Es una respuesta informal, no un permiso contractual. |
 
@@ -87,5 +101,6 @@ Reglas del proyecto mientras tanto:
 - RAW y barras derivadas se guardan solo en local (`data_store/`), fuera de Git. No se publican, tampoco en capturas o fixtures con precios reales.
 - Se publican solo resultados agregados de los que no se puedan recalcular los precios.
 - El uso de datos de Alpaca para entrenar o evaluar modelos de aprendizaje automático (#22, #24) queda pendiente de saber qué contrato rige. El texto no aclara si la prohibición alcanza a modelos estadísticos como HMM o GARCH.
+- Los agentes de IA del proyecto trabajan con resultados agregados y no leen ni imprimen barras o precios de Alpaca hasta saber qué contrato rige.
 
 El 2026-12-26 se revisaron los archivos de todas las ramas y PR, su historial, y los issues y comentarios: no se encontraron barras ni precios de Alpaca.
