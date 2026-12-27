@@ -1,6 +1,6 @@
 # Protocolo AC-06/2: pronósticos con más activos e historia (#14)
 
-**Fijado y publicado antes de descargar los datos y de calcular ningún pronóstico.** Código: `validate_forecasts_extended.py`. Las reglas son candidatas: falta que Romel las ratifique. Si algo cambia después de ver resultados, será otro protocolo (AC-06/3) y se dirá.
+**Fijado y publicado antes de calcular ningún pronóstico.** La primera versión se publicó antes de descargar los datos; la segunda, después. Código: `validate_forecasts_extended.py`. Las reglas son candidatas: falta que Romel las ratifique. Si algo cambia después de ver resultados, será otro protocolo (AC-06/3) y se dirá.
 
 **Versión 2 (27/12/2026).** La auditoría pidió tres cambios (P1, P2 y P3, [#8](https://github.com/romeladlc-prog/quant-pattern-agent/issues/8#issuecomment-8108922824)) antes de calcular ningún pronóstico. Sustituye a la versión de `b632b2e`.
 
