@@ -1,0 +1,223 @@
+{
+ "note": "blob = identificador git (sha1) del archivo local; en un archivo literal es el mismo del repositorio de origen.",
+ "sources": [
+  {
+   "name": "openterminalui",
+   "repository": "https://github.com/Hitheshkaranth/openterminalui",
+   "commit": "6800518578528e28a1849773d079f7ae5406662a",
+   "license": "MIT",
+   "files": {
+    "src/vendor/openterminalui/LICENSE": {
+     "action": "literal",
+     "upstream": "LICENSE",
+     "blob": "d1e9b179f5d37d12673c07dada15a6d851e8b544"
+    },
+    "src/vendor/openterminalui/__tests__/rafBatcher.test.ts": {
+     "action": "literal",
+     "upstream": "frontend/src/__tests__/rafBatcher.test.ts",
+     "blob": "088fe5de7182fa4b4373b9b194196b44e9c5e3bf"
+    },
+    "src/vendor/openterminalui/__tests__/replayUtils.test.ts": {
+     "action": "literal",
+     "upstream": "frontend/src/__tests__/replayUtils.test.ts",
+     "blob": "e3ca2308581da5dfc85ad6e2afc3dbf38df2b3bf"
+    },
+    "src/vendor/openterminalui/shared/chart/rafBatcher.ts": {
+     "action": "literal",
+     "upstream": "frontend/src/shared/chart/rafBatcher.ts",
+     "blob": "8e9f07a4c2653d2b6516c7003a243505dbc51320"
+    },
+    "src/vendor/openterminalui/shared/chart/replay.ts": {
+     "action": "literal",
+     "upstream": "frontend/src/shared/chart/replay.ts",
+     "blob": "356ceff1bbe8036da4edf5f27fe30d43b9959dbe"
+    }
+   }
+  },
+  {
+   "name": "talyx",
+   "repository": "https://github.com/TalyxTerminal/talyxterminal",
+   "commit": "d24906dfe47a4798a931ce7824e06b8b2844c7d5",
+   "license": "Apache-2.0",
+   "files": {
+    "src/vendor/talyx/LICENSE": {
+     "action": "literal",
+     "upstream": "LICENSE",
+     "blob": "75b52484ea471f882c29e02693b4f02dba175b5e"
+    },
+    "src/vendor/talyx/NOTICE": {
+     "action": "literal",
+     "upstream": "NOTICE",
+     "blob": "b09d4aee8d4a9407a2a758044d9a600473e9877e"
+    },
+    "src/vendor/talyx/drawings/controller.test.ts": {
+     "action": "literal",
+     "upstream": "modules/chart/frontend/drawings/controller.test.ts",
+     "blob": "e91e10b5958eeebd4a3cd5fe73d853041c5778ef"
+    },
+    "src/vendor/talyx/drawings/controller.ts": {
+     "action": "literal",
+     "upstream": "modules/chart/frontend/drawings/controller.ts",
+     "blob": "49de314436a2f86f027de0393ba793efd6cde384"
+    },
+    "src/vendor/talyx/drawings/defaults.test.ts": {
+     "action": "literal",
+     "upstream": "modules/chart/frontend/drawings/defaults.test.ts",
+     "blob": "6595d4aa5c5b30993633efd35ccdc2c91e631f4a"
+    },
+    "src/vendor/talyx/drawings/defaults.ts": {
+     "action": "literal",
+     "upstream": "modules/chart/frontend/drawings/defaults.ts",
+     "blob": "6bfeb150925ba6b0f5fe99ff9212c3b3c146b01e"
+    },
+    "src/vendor/talyx/drawings/geometry.test.ts": {
+     "action": "adapted",
+     "upstream": "modules/chart/frontend/drawings/geometry.test.ts",
+     "upstream_blob": "9194690f7d37154539e2d2f8a060ae04aaef9f0a",
+     "blob": "563d98ae2d52667ed211d50635bdcca95c068a40"
+    },
+    "src/vendor/talyx/drawings/geometry.ts": {
+     "action": "literal",
+     "upstream": "modules/chart/frontend/drawings/geometry.ts",
+     "blob": "994f4a922b9e67fbf876c04569f75a8ebd2d0678"
+    },
+    "src/vendor/talyx/drawings/interactionGeometry.test.ts": {
+     "action": "literal",
+     "upstream": "modules/chart/frontend/drawings/interactionGeometry.test.ts",
+     "blob": "858573984d9ec8c5eac2359b4f2414379457472f"
+    },
+    "src/vendor/talyx/drawings/interactionGeometry.ts": {
+     "action": "literal",
+     "upstream": "modules/chart/frontend/drawings/interactionGeometry.ts",
+     "blob": "73383e27796c77235c01e0af221660a43960f32b"
+    },
+    "src/vendor/talyx/drawings/magnet.test.ts": {
+     "action": "literal",
+     "upstream": "modules/chart/frontend/drawings/magnet.test.ts",
+     "blob": "04394f963fb2e8adbb5f718f988e84ee836658b3"
+    },
+    "src/vendor/talyx/drawings/magnet.ts": {
+     "action": "literal",
+     "upstream": "modules/chart/frontend/drawings/magnet.ts",
+     "blob": "a54a64dc57e665ede02283d0950340ebaf18606f"
+    },
+    "src/vendor/talyx/drawings/positionMetrics.test.ts": {
+     "action": "literal",
+     "upstream": "modules/chart/frontend/drawings/positionMetrics.test.ts",
+     "blob": "9298abc4176777f91aa20c7459602f67c189d2f2"
+    },
+    "src/vendor/talyx/drawings/positionMetrics.ts": {
+     "action": "literal",
+     "upstream": "modules/chart/frontend/drawings/positionMetrics.ts",
+     "blob": "ca6d4d843a97a00e8a4ced916af0b47e3456a79c"
+    },
+    "src/vendor/talyx/drawings/registry.ts": {
+     "action": "literal",
+     "upstream": "modules/chart/frontend/drawings/registry.ts",
+     "blob": "e41e6d5c6ec47497bc56602b8c3cd9c47838a338"
+    },
+    "src/vendor/talyx/drawings/statisticalOverlays.test.ts": {
+     "action": "literal",
+     "upstream": "modules/chart/frontend/drawings/statisticalOverlays.test.ts",
+     "blob": "84c9677b9156d9335abb8ff103ce2703084ac9c6"
+    },
+    "src/vendor/talyx/drawings/statisticalOverlays.ts": {
+     "action": "literal",
+     "upstream": "modules/chart/frontend/drawings/statisticalOverlays.ts",
+     "blob": "17328c0a4ab878d48ff5ca0bf7b1acff8071fb8d"
+    },
+    "src/vendor/talyx/drawings/stroke.test.ts": {
+     "action": "literal",
+     "upstream": "modules/chart/frontend/drawings/stroke.test.ts",
+     "blob": "06123f2f2dc5d0413a6abc215f415073406ce367"
+    },
+    "src/vendor/talyx/drawings/stroke.ts": {
+     "action": "literal",
+     "upstream": "modules/chart/frontend/drawings/stroke.ts",
+     "blob": "e09f61c80ddc12573f8dcfe3f6351e36d9fd82d3"
+    },
+    "src/vendor/talyx/drawings/types.ts": {
+     "action": "literal",
+     "upstream": "modules/chart/frontend/drawings/types.ts",
+     "blob": "471e117cf50a7e12a22f6d04d8cb9781262e3827"
+    },
+    "src/vendor/talyx/drawings/volumeProfile.test.ts": {
+     "action": "literal",
+     "upstream": "modules/chart/frontend/drawings/volumeProfile.test.ts",
+     "blob": "307267bcaa5c0dcdc63fd61cc927243c27ea141d"
+    },
+    "src/vendor/talyx/drawings/volumeProfile.ts": {
+     "action": "literal",
+     "upstream": "modules/chart/frontend/drawings/volumeProfile.ts",
+     "blob": "0545200ce0b8c0f6efc52c6d4debd9238d93af23"
+    },
+    "src/vendor/talyx/engine/bars.ts": {
+     "action": "literal",
+     "upstream": "modules/chart/frontend/engine/bars.ts",
+     "blob": "ac624f463fd5bc0d5ebd5876b4bea3def4c8dfe0"
+    },
+    "src/vendor/talyx/engine/drawingLayer.test.ts": {
+     "action": "literal",
+     "upstream": "modules/chart/frontend/engine/drawingLayer.test.ts",
+     "blob": "37431e9dc82a4563ee46f2dc1c40b8956edc41e6"
+    },
+    "src/vendor/talyx/engine/drawingLayer.ts": {
+     "action": "literal",
+     "upstream": "modules/chart/frontend/engine/drawingLayer.ts",
+     "blob": "6a092f36a3e0b9f8749d6476086d3b1ed4b81978"
+    },
+    "src/vendor/talyx/engine/theme.ts": {
+     "action": "adapted",
+     "upstream": "modules/chart/frontend/engine/theme.ts",
+     "upstream_blob": "6c27020dc74300ff9b50fae755d91b4fc97326be",
+     "blob": "a585fba1f8144b242dbbc5a1234732edd9108da9"
+    },
+    "src/vendor/talyx/engine/timeMap.test.ts": {
+     "action": "literal",
+     "upstream": "modules/chart/frontend/engine/timeMap.test.ts",
+     "blob": "0ee2f367b60c54395901cccd454b3d2f6f502c44"
+    },
+    "src/vendor/talyx/engine/timeMap.ts": {
+     "action": "literal",
+     "upstream": "modules/chart/frontend/engine/timeMap.ts",
+     "blob": "eecfeba017275c7277871e0862fa1b6e38830b56"
+    },
+    "src/vendor/talyx/engine/timeZone.ts": {
+     "action": "adapted",
+     "upstream": "modules/chart/frontend/engine/timeZone.ts",
+     "upstream_blob": "6b28fcea7fc1c1e1c97c285ca6365dadb96475a1",
+     "blob": "17a5c55e8e65161d351f9c98ab2b29c24e94827c"
+    },
+    "src/vendor/talyx/i18n.ts": {
+     "action": "adapted",
+     "upstream": "modules/chart/frontend/i18n.ts",
+     "upstream_blob": "a5e3c494a4f474863bcac8ced013b12e0b6420b8",
+     "blob": "295b1ab1d18d6ac162ae37a20730651aa653f517"
+    },
+    "src/vendor/talyx/sdk.ts": {
+     "action": "adapted",
+     "upstream": "sdk/ui/src/ui/theme.ts",
+     "upstream_blob": "29baf85f38f5f24bcadcd16fd494e472c25c33df",
+     "blob": "52bea588b0674c9e53f841f1081e5dd11f5ab36b"
+    },
+    "src/vendor/talyx/vocab.ts": {
+     "action": "adapted",
+     "upstream": "vocabulary/ts/types.tsx",
+     "upstream_blob": "8c8381418d20ffa1edd9dd48b21d9cb3a35f89ec",
+     "blob": "18fe746ebe193264a81cc5389fb5d6c0508518c7"
+    },
+    "src/vendor/talyx/wire.ts": {
+     "action": "adapted",
+     "upstream": "modules/chart/frontend/wire.ts",
+     "upstream_blob": "1aa84c356e40ba4b2aed3ee5f055bef9751c824a",
+     "blob": "6759c7f26e2b241d250577b23a208dbb2389619e"
+    },
+    "tests/fixtures/chart/time_mapping.json": {
+     "action": "literal",
+     "upstream": "tests/fixtures/chart/time_mapping.json",
+     "blob": "be1a8a1c26ffa697135fd557ec403cb9ba665715"
+    }
+   }
+  }
+ ]
+}

@@ -1,1 +1,59 @@
-<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Quant V2 · POC</title></head><body><main><header><div><strong>QUANT / RESEARCH</strong><p>Prueba visual · exclusivamente datos ficticios</p></div><label>Activo <select id="ticker"><option>NVDA</option><option>AMD</option></select></label><label>Marco <select id="frame"><option>1D</option><option>1H</option></select></label><label>Barras <select id="count"><option>1000</option><option>10000</option></select></label></header><nav id="nav" aria-label="Páginas de investigación"></nav><section id="workspace"><div class="toolbar"><button id="replay">Iniciar replay</button><button id="back">−1 barra</button><button id="next">+1 barra</button><button id="reset">Ver todo</button><label><input id="average" type="checkbox" checked> Media causal 20</label><button id="horizontal">Dibujar horizontal</button><button id="trend">Dibujar tendencia</button><button id="clear">Borrar dibujos</button></div><div id="status" role="status"></div><div id="chart" aria-label="Gráfico sintético"></div><p>Velas, volumen y media móvil ilustrativa. No son cotizaciones ni resultados de modelos Quant. Gráficos por <a href="https://www.tradingview.com/" target="_blank" rel="noopener noreferrer">TradingView Lightweight Charts</a> (biblioteca libre, no suscripción ni datos TradingView).</p></section><section id="pending" hidden></section></main><script type="module" src="/src/main.js"></script></body></html>
+<!doctype html>
+<html lang="es" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' ws://127.0.0.1:*">
+  <link rel="icon" href="data:,">
+  <title>Quant</title>
+</head>
+<body data-state="loading">
+  <a class="skip" href="#content">Ir al contenido</a>
+  <header>
+    <strong>Quant</strong>
+    <label>Activo <select id="ticker"></select></label>
+    <div id="timeframes" role="group" aria-label="Marco temporal"></div>
+    <label>Feed <select id="feed"></select></label>
+    <button type="button" id="theme">Tema claro</button>
+  </header>
+  <p id="synthetic" role="note"><b>Datos sintéticos.</b> Los precios de NVDA y AMD son inventados para probar el visor. No los uses para invertir.</p>
+  <nav id="nav" aria-label="Páginas"></nav>
+  <div id="status" aria-label="Estado de los datos"></div>
+  <p id="adjusted" role="note" hidden></p>
+  <p id="jumps" role="note" hidden></p>
+  <main id="content" tabindex="-1">
+    <div id="message" role="status"><span id="message-text"></span> <button type="button" id="retry" hidden>Reintentar</button></div>
+    <div id="replay-bar" role="group" aria-label="Replay" hidden>
+      <button type="button" id="replay-toggle">Iniciar replay</button>
+      <div id="replay-controls" hidden>
+        <button type="button" id="replay-back">Barra anterior</button>
+        <button type="button" id="replay-play">Reproducir</button>
+        <button type="button" id="replay-next">Barra siguiente</button>
+        <label>Velocidad <select id="replay-speed"></select></label>
+        <label>Fecha <input type="date" id="replay-date"></label>
+        <input type="range" id="replay-slider" min="0" step="1" aria-label="Posición del replay">
+      </div>
+    </div>
+    <div id="workspace" hidden>
+      <section id="chart-area" aria-label="Gráfico de precio">
+        <div id="tools" role="group" aria-label="Herramientas de dibujo"></div>
+        <div class="bar">
+          <label><input type="checkbox" id="magnet" checked> Imán a la vela</label>
+          <button type="button" id="undo" disabled>Deshacer</button>
+          <button type="button" id="clear" disabled>Borrar dibujos</button>
+          <span id="drawing-count"></span>
+          <button type="button" id="fit">Últimas barras</button>
+          <button type="button" id="fit-all">Todo el historial</button>
+        </div>
+        <div id="layers" role="group" aria-label="Capas"></div>
+        <div id="legend"></div>
+        <div id="chart" tabindex="0" role="application" aria-label="Gráfico de velas. Flechas para mover el cursor, más y menos para acercar, Intro para colocar un punto, Escape para cancelar, Suprimir para borrar el dibujo elegido."></div>
+        <p class="note">Gráficos con <a href="https://www.tradingview.com/" target="_blank" rel="noopener noreferrer">TradingView Lightweight Charts™</a>. Dibujos adaptados de TalyxTerminal. <a href="THIRD_PARTY_NOTICES.txt" target="_blank">Licencias</a></p>
+      </section>
+      <aside id="side" aria-label="Análisis"></aside>
+    </div>
+    <div id="page" hidden></div>
+  </main>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>
