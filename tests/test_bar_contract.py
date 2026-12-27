@@ -198,6 +198,19 @@ def test_multitimeframe_context_waits_for_daily_availability():
         attach_timeframe(primary, build_evidence(daily.drop(columns="available_at"), "1Day", light=True).frame, "1Day")
 
 
+def test_joins_accept_frames_with_different_time_resolution():
+    hourly = dataset(quarter_hours("2025-03-11"), "2025-03-11", "2025-03-12", "1Hour").bars
+    daily = dataset(daily_raw("2025-03-10", "2025-03-10"), "2025-03-10", "2025-03-11").bars
+    coarse = daily.assign(**{c: daily[c].dt.as_unit("us") for c in ("timestamp", "close_time", "available_at")})
+    primary = build_evidence(hourly, "1Hour").frame
+    joined = [attach_timeframe(primary, build_evidence(bars, "1Day", light=True).frame, "1Day")
+              for bars in (daily, coarse)]
+    assert joined[1].d1_close_time.notna().all()
+    assert (joined[0].d1_close_time == joined[1].d1_close_time).all()
+    left = hourly[["available_at"]].rename(columns={"available_at": "decision_at"})
+    assert join_asof_available(left, coarse[["available_at", "close"]]).close.eq(1).all()
+
+
 def test_pattern_engine_runs_on_contract_bars():
     daily = dataset(daily_raw("2024-06-03", "2025-03-14"), "2024-06-03", "2025-03-15")
     weekly = dataset(daily_raw("2024-06-03", "2025-03-14"), "2024-06-03", "2025-03-15", "1Week")

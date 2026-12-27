@@ -285,6 +285,8 @@ def join_asof_available(left: pd.DataFrame, right: pd.DataFrame, *, left_on: str
     """Latest ``right`` row available at each decision. Null times raise on both sides."""
     if left[left_on].isna().any() or right[right_on].isna().any():
         raise ValueError("La unión as-of no admite tiempos nulos.")
+    left = left.assign(**{left_on: pd.to_datetime(left[left_on], utc=True).dt.as_unit("ns")})
+    right = right.assign(**{right_on: pd.to_datetime(right[right_on], utc=True).dt.as_unit("ns")})
     ordered = left.assign(_pos=np.arange(len(left))).sort_values(left_on, kind="mergesort")
     merged = pd.merge_asof(ordered, right.sort_values(right_on, kind="mergesort"), left_on=left_on,
                            right_on=right_on, direction="backward", allow_exact_matches=True)

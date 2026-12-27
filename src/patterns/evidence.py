@@ -205,6 +205,8 @@ def build_evidence(bars: pd.DataFrame, timeframe: str, *, benchmark: pd.DataFram
     frame["close_time"] = pd.to_datetime(bar_close_times(bars, timeframe), utc=True).set_axis(frame.index)
     frame["decision_at"] = (pd.to_datetime(bars.available_at, utc=True).set_axis(frame.index)
                             if "available_at" in bars else frame.close_time)
+    # merge_asof rejects keys of different resolution, whatever each source delivered.
+    frame["decision_at"] = frame.decision_at.dt.as_unit("ns")
     if frame.decision_at.isna().any() or (frame.decision_at < frame.close_time).any():
         raise ValueError("available_at must be present and not earlier than the close")
     current_atr = atr(bars, 14)
