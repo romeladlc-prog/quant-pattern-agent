@@ -21,7 +21,7 @@ Un registro por componente. Cada frente informa en su issue y el coordinador act
 
 ## Candidatos propuestos, sin adoptar
 
-Motor chartista, PR #37 (`be1ec5d`). No hay código copiado ni dependencias nuevas. Espera la auditoría (#8) y la decisión de Romel. Datos informados por el autor; el detalle y los descartes están en `docs/chartismo/` de ese PR.
+Motor chartista, PR #37 (`a4639fb`). No hay código copiado ni dependencias nuevas. La auditoría (#8) lo da por conforme como propuesta; espera la decisión de Romel. Datos informados por el autor; el detalle y los descartes están en `docs/chartismo/` de ese PR.
 
 | Origen y versión | Licencia | Uso propuesto |
 |---|---|---|
