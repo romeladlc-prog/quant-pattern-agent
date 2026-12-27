@@ -31,7 +31,7 @@ def test_later_provider_actions_and_rounding_are_not_a_difference():
     raw, ours = series()
     result = check.compare_adjustment(raw, provider(ours, .93), ours, EX)
     assert result["ex_dates"] == 2 and result["ex_dates_outside_rounding"] == []
-    assert result["step_diff_bps_max"] < 2 * result["rounding_bps"]
+    assert result["ex_dates_evaluable"] == 2 and result["smallest_detectable_error_pct_max"] < 1
 
 
 def test_a_missing_or_doubled_dividend_is_reported_on_its_date():
@@ -76,3 +76,18 @@ def test_published_check_separates_the_list_from_the_adjusted_bars(monkeypatch):
     assert result["listed_row_over_published"] == 1
     assert result["implied_by_adjusted_bars_over_published"] == pytest.approx(2, abs=.02)
     assert not result["matches_published"]
+
+
+@pytest.mark.parametrize("cash,scale,evaluable", [(.04, 5., 0), (.4, .55, 2), (1.8, 6.6, 2)])
+def test_an_absent_dividend_is_reported_whenever_it_counts_as_evaluable(cash, scale, evaluable):
+    """NVDA-like prices after its splits, then KO-like and SPY-like ones."""
+    raw, _ = series()
+    prices = raw.bars.copy()
+    prices[["open", "high", "low", "close"]] *= scale
+    raw, actions = seal(prices, raw.meta), ACTIONS.assign(cash=cash)
+    ours = adjust_as_of(raw, actions, LATE, dividends=True)
+    absent = adjust_as_of(raw, actions.iloc[:0], LATE, dividends=True)
+    later_splits = 1. if evaluable else .025
+    result = check.compare_adjustment(raw, provider(absent, later_splits), ours, EX)
+    assert result["ex_dates_evaluable"] == evaluable
+    assert len(result["ex_dates_outside_rounding"]) == evaluable

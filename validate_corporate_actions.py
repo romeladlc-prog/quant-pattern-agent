@@ -50,8 +50,10 @@ def compare_adjustment(raw: BarDataset, provider: BarDataset, ours: BarDataset,
     """Step in the adjustment factor at each ex-date, ours against the provider's.
 
     The provider also applies actions later than the window, a constant that cancels in
-    each step. It rounds prices to the cent, so a step is the ratio of the median factors
-    of the two segments, and ``rounding_bps`` bounds what one rounded close can explain.
+    each step. A step is the ratio of the median factors of the two segments it separates.
+    The provider rounds prices to the cent, so the tolerance of each step is the largest
+    rounding of both segments added up. An action no larger than its tolerance is counted
+    as not evaluable: the comparison would not notice if it were missing.
     """
     pair = raw.bars[["timestamp", "close"]].merge(
         provider.bars[["timestamp", "close"]], on="timestamp", suffixes=("_raw", "_provider")).merge(
@@ -66,12 +68,19 @@ def compare_adjustment(raw: BarDataset, provider: BarDataset, ours: BarDataset,
     gap = ((steps.provider / steps.ours - 1) * 1e4).iloc[:-1]
     level = factors / medians.iloc[-1]
     rounding = CENT / 2 / pair.close_provider * 1e4
-    outside = [str(day) for day, value in zip(ex_dates, gap) if abs(value) > 2 * rounding.max()]
-    return {"sessions": len(pair), "ex_dates": len(ex_dates),
+    worst = rounding.groupby(segment).max()
+    tolerance = (worst + worst.shift(-1)).iloc[:-1]
+    size = ((1 / steps.ours - 1).abs() * 1e4).iloc[:-1]
+    evaluable = size.gt(tolerance)
+    detectable = (tolerance / size)[evaluable] * 100
+    outside = [str(day) for day, bad in zip(ex_dates, gap.abs().gt(tolerance)) if bad]
+    return {"sessions": len(pair), "ex_dates": len(ex_dates), "ex_dates_evaluable": int(evaluable.sum()),
+            "smallest_detectable_error_pct_median": round(float(detectable.median()), 2) if len(detectable) else None,
+            "smallest_detectable_error_pct_max": round(float(detectable.max()), 2) if len(detectable) else None,
             "step_diff_bps_max": round(float(gap.abs().max()), 3) if len(gap) else 0.0,
             "step_diff_bps_median": round(float(gap.abs().median()), 3) if len(gap) else 0.0,
             "level_diff_bps_max": round(float(((level.provider / level.ours - 1).abs() * 1e4).max()), 3),
-            "rounding_bps": round(float(rounding.max()), 3), "ex_dates_outside_rounding": outside}
+            "ex_dates_outside_rounding": outside}
 
 
 def published_check(symbol: str, ex_date: date, published: float) -> dict:
