@@ -1,0 +1,24 @@
+name: v2-reuse-poc
+on:
+  pull_request:
+    paths: ['poc/visual/**', 'src/validation/point_in_time_splits.py', 'tests/test_point_in_time_splits.py', '.github/workflows/v2-poc.yml']
+permissions:
+  contents: read
+jobs:
+  poc:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m unittest discover -s tests -p test_point_in_time_splits.py -v
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - working-directory: poc/visual
+        run: npm test
+      - working-directory: poc/visual
+        run: npm install --ignore-scripts --no-audit --no-fund
+      - working-directory: poc/visual
+        run: npm run build

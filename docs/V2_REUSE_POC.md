@@ -1,0 +1,11 @@
+# Primer incremento experimental — reutilización Quant V2
+
+Autorización OWNER en #6, comentario 8050666869, 24/12/2026. Codex es responsable del desarrollo; esta rama es una contribución inicial de ChatGPT para su continuación. Mantener Quant público, cero nuevas suscripciones, no TradingView de datos, sin operativa real. Baseline main eee8c430; #4/#5 y #7 siguen separados, no alterar ni fusionar sin revisión. Ver plan de evaluación en PR #7.
+
+- POC-V #20: extracción literal de dos utilidades MIT de OpenTerminalUI (replay y drawingEngine), frontend Vite/Lightweight Charts mínimo y fixtures. Solo U0 funcional, otras siete vistas indican pendiente. Ver poc/visual/README.md. No resultados de NVDA/AMD reales.
+- POC-D #16: implementación independiente inspirada en Talyx de purga por instante de disponibilidad de etiquetas. No modifica walk_forward.py existente ni afirma cierre de AC-04. Reloj global y etiquetas agregadas conservadoramente, empate temporal excluido, test inmaduro separado; pruebas unitarias. Falta conexión a snapshots multi-activo, validación de datos reales, calendario, holdout anidado y protocolo estadístico.
+- POC-ML #22/#24: pendiente. Probar sklearn nativo frente a Qlib StaticDataLoader/DatasetH/LinearModel y MLflow local con iguales folds, datos y objetivos. No instalar Qlib en núcleo hasta comprobar dependencia y beneficio. Mantener modelos existentes.
+
+Próximos pasos Codex: revisar PR y CI; ejecutar navegador/benchmark 1000/10000 barras y agregar pruebas de dibujo/replay; lockfile y SBOM; comprobar Alpaca Basic SIP local sin exponer claves, comparando IEX/SIP y explicitando ajuste y reloj; resolver #11/#12 antes de integrar datos; preservar #4/#5 y completar #13; integrar purga con snapshots #16; diseñar POC-ML sin duplicar registro. No cerrar issues por resultados de fixtures. Revisión independiente de licencias, seguridad, ciencia y QA antes de GO de merge. Los workflows son pruebas de candidato, no certificado de rentabilidad. No se fijó ahorro porcentual ni fechas.
+
+No instalar ejecutables upstream, no copiar wheel PyneCore, datasets, secretos ni código de trading. Dependencias externas se aprueban por licencia y evidencia; no se modifica licencia propia ni visibilidad. El algoritmo temporal se escribió de nuevo a partir de la idea examinada en TalyxTerminal d24906df, sin copiar su código ni SDK.
