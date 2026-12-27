@@ -24,7 +24,7 @@ Comandos: `python -m pytest -q` y `python validate_patterns.py --synthetic`.
 
 ## Candidata integrada
 
-PR #34, rama `candidata/quant-v2-i1`. Reúne los nueve PR en estos SHA, sin fusionar nada en main: #4 `875b66b`, #5 `5f89ac6`, #7 `3b3d2eb`, #28 `b6f79a3`, #29 `a97c16c`, #30 `7879e8d`, #31 `536bdd5`, #32 y #33 `ab714cf`. Conserva los commits originales de cada rama.
+**Fusionada en main (`85cdeef`)** con la aprobación de Romel, desde el PR #34 en `c0ad18d`. La auditoría la dio por conforme. Reúne los nueve PR en estos SHA: #4 `875b66b`, #5 `5f89ac6`, #7 `3b3d2eb`, #28 `b6f79a3`, #29 `a97c16c`, #30 `7879e8d`, #31 `536bdd5`, #32 y #33 `ab714cf`. Conserva los commits originales de cada rama.
 
 | Prueba | Resultado |
 |---|---|
@@ -36,23 +36,15 @@ PR #34, rama `candidata/quant-v2-i1`. Reúne los nueve PR en estos SHA, sin fusi
 | `poc/ml_qlib`, sin Qlib y con Qlib | 19 y 43 aprobadas (las 43 incluyen las 19) |
 | `tools/check_reuse.py` | 42 de 42 copias presentes y sin cambios |
 
-Todo con datos sintéticos, en Linux y Python 3.12.3. Falta repetirlo en Windows. Las pruebas de regímenes, navegador y `poc/ml_qlib` se ejecutaron en local con #31 en `1c56ddb`; las demás, en el SHA indicado. La auditoría aún no ha revisado `536bdd5`.
+Todo con datos sintéticos, en Linux y Python 3.12.3. Falta repetirlo en Windows. Las pruebas de regímenes, navegador y `poc/ml_qlib` se ejecutaron en local con #31 en `1c56ddb`; las demás, en el SHA indicado.
+
+Después se fusionó #29 en `f904840` (main `5969a36`), que corrige la descarga de más de 1000 acciones corporativas. Con ese cambio pasan 273 pruebas y 5 subtests.
 
 Cambios propios de la candidata: la resolución de los conflictos, `tests/test_context_availability_integration.py` y el índice de copias sin las entradas que #33 sustituye.
 
-## Orden de fusión recomendado
+## Conflictos resueltos
 
-**Opción recomendada:** fusionar la candidata de una vez, con un commit de fusión y sin *squash*. Es la única combinación probada entera y evita repetir a mano los conflictos.
-
-**Si se prefiere PR por PR:**
-1. #7 y luego #32: solo documentación, configuración y CI.
-2. #4, #5 y #31, en ese orden. #5 no debe quedar sin #31, que lleva sus correcciones.
-3. #29, resolviendo el conflicto descrito abajo.
-4. #28, #33 y #30.
-
-En ambos casos, después se repite la suite sobre main. Cada fusión necesita la aceptación de Romel.
-
-**Conflicto conocido entre #4 y #29**, en `src/patterns/evidence.py` y `CHANGELOG.md`. En `evidence.py` hay que conservar las dos partes: el `return` de #29, que elimina `_available`, y la función `attach_empty_timeframe` de #4. Las dos funciones crean las mismas columnas, con y sin `available_at`.
+**Entre #4 y #29**, en `src/patterns/evidence.py` y `CHANGELOG.md`. En `evidence.py` se conservan las dos partes: el `return` de #29, que elimina `_available`, y la función `attach_empty_timeframe` de #4. Las dos funciones crean las mismas columnas, con y sin `available_at`.
 
 **Fallo encontrado al combinar #29 y #33, ya corregido.** La unión entre timeframes fallaba si las fechas venían en resoluciones distintas (nanosegundos y microsegundos), algo que pandas 3 permite. Ninguna de las dos ramas lo mostraba por separado. #29 lo corrige en `246ebbc` con una prueba. La sintética 4/4 de la última fila se midió con esa misma corrección en `evidence.py`, antes de fusionar los últimos commits de #29 y #33.
 
@@ -74,5 +66,4 @@ Sin prueba que los importe directamente: `context/breadth.py`, `context/market_c
 
 ## Pendiente de #9
 
-- Repetir la combinación tras cualquier cambio en estas ramas. Las cifras corresponden solo a los SHA indicados.
 - Benchmark de CPU, memoria y disco con 5 activos reales en el equipo de Romel, y después con 30 a 50. C8, que lo frenaba, ya está cerrado en #29.
