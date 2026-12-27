@@ -14,7 +14,7 @@ Las fuentes originales documentadas por el proveedor son [Alpaca Historical API]
 
 ## Contrato de barras V2
 
-Las barras nuevas se obtienen con `download_dataset`; los campos se describen en `src/data/bar_contract.py`. `download_historical_bars` sigue igual para los validadores existentes, con dos límites conocidos: en cierres tempranos incluye el post-market como sesión regular, y puede marcar completa una semana cuyo viernes aún no se publicó.
+Las barras nuevas se obtienen con `download_dataset`; los campos se describen en `src/data/bar_contract.py`. `download_historical_bars` sigue disponible para los validadores existentes: respeta feriados y cierres tempranos, y una semana solo es completa si están las barras de todas sus sesiones. No informa `available_at`, así que no controla el retraso de publicación.
 
 | Serie | `available_at` |
 |---|---|

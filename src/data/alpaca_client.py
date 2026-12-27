@@ -16,6 +16,7 @@ from alpaca.data.requests import StockBarsRequest
 from alpaca.data.timeframe import TimeFrame, TimeFrameUnit
 from dotenv import load_dotenv
 
+from src.data import market_calendar as mc
 from src.data.bar_contract import (BASIC_POLICIES, SOURCE_TIMEFRAME, AvailabilityPolicy,
                                    BarDataset, build_dataset)
 from src.security import redact_secrets
@@ -204,10 +205,11 @@ def _frame(raw: pd.DataFrame, start: pd.Timestamp, end: pd.Timestamp) -> pd.Data
 def _session_filter(bars: pd.DataFrame, session: str) -> pd.DataFrame:
     if bars.empty:
         return bars.copy()
-    clock = bars["timestamp"].dt.tz_convert(NY).dt.time
-    opening, closing = ((time(9, 30), time(16)) if session == "regular"
-                        else (time(4), time(20)))
-    return bars.loc[clock.ge(opening) & clock.lt(closing)].reset_index(drop=True)
+    days = bars["timestamp"].dt.tz_convert(NY).dt.date
+    bounds = {day: mc.session_bounds(day, session) for day in days.unique() if mc.is_session(day)}
+    inside = [day in bounds and bounds[day][0] <= stamp < bounds[day][1]
+              for day, stamp in zip(days, bars["timestamp"])]
+    return bars.loc[inside].reset_index(drop=True)
 
 
 def _aggregate(window: pd.DataFrame, timestamp: pd.Timestamp) -> dict:
@@ -220,18 +222,16 @@ def _intraday_aggregate(bars: pd.DataFrame, session: str, hours: int) -> pd.Data
     """Regular uses 15m bars anchored 09:30 ET; extended uses 1h bars at 04:00 ET.
 
     Regular 4H windows: 09:30-13:30, 13:30-16:00. Extended 4H windows:
-    04-08, 08-12, 12-16, 16-20. A missing source slot makes a block partial.
+    04-08, 08-12, 12-16, 16-20. A missing source slot or an early close makes a
+    block partial.
     """
     if bars.empty:
         return pd.DataFrame(columns=COLUMNS + ["is_complete"])
     step = pd.Timedelta(minutes=15 if session == "regular" else 60)
-    opening = time(9, 30) if session == "regular" else time(4)
-    closing = time(16) if session == "regular" else time(20)
     local = bars["timestamp"].dt.tz_convert(NY)
     records = []
     for day, group in bars.groupby(local.dt.date, sort=True):
-        day_open = pd.Timestamp(datetime.combine(day, opening), tz=NY)
-        day_close = pd.Timestamp(datetime.combine(day, closing), tz=NY)
+        day_open, day_close = (edge.tz_convert(NY) for edge in mc.session_bounds(day, session))
         slots = ((group["timestamp"].dt.tz_convert(NY) - day_open) // pd.Timedelta(hours=hours)).astype(int)
         for slot, window in group.groupby(slots, sort=True):
             left = day_open + slot * pd.Timedelta(hours=hours)
@@ -242,8 +242,7 @@ def _intraday_aggregate(bars: pd.DataFrame, session: str, hours: int) -> pd.Data
                 label = window["timestamp"].iloc[0]
             record = _aggregate(window, label)
             record["is_complete"] = (right - left == pd.Timedelta(hours=hours) and
-                window["timestamp"].reset_index(drop=True).equals(
-                    pd.Series(expected, name="timestamp")))
+                list(window["timestamp"]) == list(expected))
             records.append(record)
     return pd.DataFrame(records).sort_values("timestamp").reset_index(drop=True)
 
@@ -251,10 +250,9 @@ def _intraday_aggregate(bars: pd.DataFrame, session: str, hours: int) -> pd.Data
 def _weekly(bars: pd.DataFrame, start: pd.Timestamp, end: pd.Timestamp) -> pd.DataFrame:
     """Aggregate only fully closed 1Day bars by New York trading week.
 
-    is_complete is True only when the request covers the whole week: start is
-    no later than Monday 00:00 ET and end is no earlier than Friday 16:00 ET.
-    Without an exchange calendar a holiday Friday is treated conservatively:
-    that week stays incomplete until Friday 16:00 ET.
+    is_complete is True only when the request covers the whole week, from Monday
+    00:00 ET to the close of its last session, and every session has its bar: a
+    Friday that is closed but not yet delivered leaves the week incomplete.
     """
     if bars.empty:
         return pd.DataFrame(columns=WEEKLY_COLUMNS)
@@ -273,9 +271,10 @@ def _weekly(bars: pd.DataFrame, start: pd.Timestamp, end: pd.Timestamp) -> pd.Da
         record["source_last_session_close"] = pd.Timestamp(
             datetime.combine(last_day, time(16)), tz=NY).tz_convert("UTC")
         week_open = pd.Timestamp(datetime.combine(week, time(0)), tz=NY).tz_convert("UTC")
-        week_close = pd.Timestamp(datetime.combine(week + timedelta(days=4), time(16)),
-                                  tz=NY).tz_convert("UTC")
-        record["is_complete"] = bool(start <= week_open and end >= week_close)
+        expected = mc.sessions(week, week + timedelta(days=6))
+        present = set(window["timestamp"].dt.tz_convert(NY).dt.date)
+        record["is_complete"] = bool(start <= week_open and end >= mc.session_bounds(expected[-1])[1]
+                                     and present.issuperset(expected))
         records.append(record)
     return pd.DataFrame(records, columns=WEEKLY_COLUMNS).reset_index(drop=True)
 
