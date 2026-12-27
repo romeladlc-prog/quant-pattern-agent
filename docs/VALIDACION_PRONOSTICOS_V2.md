@@ -121,6 +121,6 @@ Origen: [TalyxTerminal](https://github.com/TalyxTerminal/TalyxTerminal) en `d249
 
 ## 4. Pendiente
 
-1. Protocolo AC-06/2: quitar EGARCH o fijar antes una regla que rechace pronósticos absurdos, y ampliar activos e historia para ganar potencia. SIP llega hasta 2016. Fijarlo antes de ejecutar.
+1. Ejecutar el protocolo [AC-06/2](PROTOCOLO_AC06_2.md), con más activos e historia SIP desde 2016.
 2. Ratificar umbrales, λ, paso, horizontes y familia de Holm.
 3. Revisión científica independiente. El autor no aprueba este trabajo.
