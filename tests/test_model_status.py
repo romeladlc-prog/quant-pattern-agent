@@ -16,7 +16,7 @@ def test_decisions_are_encoded():
         assert not status.stable_for_current_use
     assert model_status("har_rv").role == "benchmark_volatility"
     for name in ("hmm2", "markov2"):
-        assert model_status(name).stable_for_current_use
+        assert model_status(name).stable_for_current_use and model_status(name).warning
     for name in ("hmm3", "markov3"):
         status = model_status(name)
         assert status.experimental and status.warning == "unstable_across_assets"

@@ -1,6 +1,6 @@
 # Fase 4.1: revalidación de regímenes (HMM2 / Markov2)
 
-**Estado:** ejecutado con datos reales y precios ajustados el 27/12/2026, en IEX y SIP ([#13](https://github.com/romeladlc-prog/quant-pattern-agent/issues/13)). Aquella ejecución es anterior a `kappa` y al acuerdo fuera del entrenamiento: **no prueba estabilidad**. Las conclusiones de regímenes de Fase 4.1 siguen marcadas como `legacy_pre_revalidation`.
+**Estado:** ejecutado con datos reales y precios ajustados el 27/12/2026, en IEX y SIP ([#13](https://github.com/romeladlc-prog/quant-pattern-agent/issues/13)). **Los ajustes son reproducibles, pero el significado de "alta volatilidad" cambia a veces al reajustar**: ver la sección 7. Las conclusiones de regímenes de Fase 4.1 siguen marcadas como `legacy_pre_revalidation`.
 
 ## 1. Cómo se validaron los regímenes en la Fase 4.1 original
 
@@ -73,7 +73,7 @@ La comprobación por prefijo del Pattern Engine (Fase 7) sí exige igualdad exac
 
 Ese acuerdo tiene dos límites: casi todas sus fechas están en el entrenamiento de ambos folds y no descuenta el azar. Dos etiquetas independientes con un 10 % de días de alta volatilidad coinciden el 82 % de las veces. Por eso se informan también:
 - `kappa` (Cohen): 1 es acuerdo total, 0 es azar y negativo es lo contrario. Vacío si ambos ven un único régimen.
-- `oos_agreement` y `oos_kappa`: solo fechas posteriores al entrenamiento del primer fold, con su modelo sin reajustar. El segundo fold sí entrenó con casi todas ellas.
+- `oos_agreement` y `oos_kappa`: solo fechas posteriores al entrenamiento del primer fold, con su modelo sin reajustar. **Miden coherencia entre modelos, no acierto fuera de muestra**: el segundo fold sí entrenó con casi todas ellas. Si uno de los dos ve un único régimen en esas fechas, `oos_kappa` vale 0 aunque el acuerdo sea casi total.
 - `volatility_ratios`: volatilidad del estado alto entre la del bajo en cada fold. Cerca de 1, la etiqueta "alta" es frágil y puede intercambiarse.
 
 **Splits.** La descarga de Alpaca no está ajustada. El script se detiene antes de ajustar si ve un salto diario mayor que 0.64 en logaritmo; usar `--csv-dir` con la salida de `export_adjusted_bars.py`.
@@ -114,3 +114,23 @@ Opciones: `--repeats`, `--states 2 3`, `--min-train`, `--step`, `--assets`, `--c
 - Los datos IEX (feed por defecto) cambian volumen y algunas barras respecto a SIP. La revalidación usa el feed configurado y lo registra.
 - El universo de fechas comunes depende de ARM (desde 2023-09-14), como en 4.1.
 - `arch_one_step` (GARCH de Fase 4) conserva su fuga mínima de varianza. No afecta a regímenes.
+
+## 7. Resultado con datos reales (27/12/2026)
+
+Precios ajustados por split, código `c775e26`, una ejecución por feed. SIP es la referencia; IEX, la comparación.
+
+| Medida | SIP HMM2 | SIP Markov2 | IEX HMM2 | IEX Markov2 |
+|---|---|---|---|---|
+| Ventanas reproducibles | 55/55 | 55/55 | 55/55 | 55/55 |
+| Convergen (walk-forward) | 48/50 | 50/50 | 49/50 | 50/50 |
+| Acuerdo entre folds, mediana / mínimo | 0.991 / 0.671 | 0.987 / 0.562 | 0.994 / 0.641 | 0.986 / 0.193 |
+| Kappa entre folds, mediana / mínimo | 0.974 / 0.214 | 0.936 / 0.095 | 0.986 / 0.216 | 0.940 / 0.016 |
+| Acuerdo fuera del entrenamiento, mediana / mínimo | 1.000 / 0.531 | 0.984 / 0.625 | 1.000 / 0.125 | 0.984 / 0.375 |
+| Semilla 42 frente a 45, mediana / mínimo | 1.000 / 0.751 | 1.000 / 1.000 | 1.000 / 0.754 | 1.000 / 1.000 |
+
+- **Lo habitual es estable; las excepciones son grandes.** Kappa entre folds baja de 0.4 en ARM, AMD y QQQ con HMM2, y en QQQ con Markov2.
+- **HMM2 depende a veces de la semilla:** 9 ajustes de SIP y 8 de IEX tienen un acuerdo menor que 0.95, en ARM, AVGO y QQQ. En Markov2 no se observó.
+- **Markov2 en QQQ no intercambia estados.** Hasta marzo de 2025 separa días tranquilos y breves del resto; desde junio de 2025 separa un episodio muy volátil y persistente. Invertir una etiqueta no recupera el acuerdo (kappa −0.071 en IEX) y ninguna de 8 semillas mejora la solución usada.
+- **Consecuencia:** una misma etiqueta puede describir cosas distintas antes y después de un reajuste. No conviene comparar regímenes entre reajustes ni usarlos como variable de un modelo sin controlar ese cambio. El Pattern Engine calcula cada cruce de régimen con un solo juego de parámetros, así que el reajuste no crea cruces falsos; pero las transiciones detectadas antes y después de un reajuste pueden seguir definiciones distintas.
+
+No se puede distinguir si el mercado cambió o si dos estados son pocos para describirlo.
